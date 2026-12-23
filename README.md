@@ -43,7 +43,7 @@ KsheeraLink 360 is a Karnataka, India dairy-management application with a public
 | --- | --- | --- |
 | Public landing page | `/` | Landing header, hero, about, features, statistics, upcoming items, stories, news, contact, footer, and public assistant. |
 | Features | `/features` | Product feature overview. |
-| Admin role selection and sign-in | `/login/super-admin` | Admin Access layout with the five-role selector, credential form, and demo-only credentials panel. Role selection only chooses the route; credentials and role assignment are verified by `POST /api/auth/admin/login`. |
+| Admin role selection and sign-in | `/login/super-admin` | Admin Access layout with the five-role selector, credential form, and demo accounts dropdown that auto-fills the selected role's credentials. Role selection only chooses the route; credentials and role assignment are verified by `POST /api/auth/admin/login`. |
 | Super Admin sign-in | `/login/super-admin/login` | Shared role-configured credential form; admin roles post to the same server sign-in route. |
 | Other role sign-in | `/login/{type}` | Shared role-configured authentication screen; administrator roles redirect to their own dashboard after verification. |
 | Farmer registration | `/login/farmer/register` | Mobile details, registration OTP, and generated Farmer ID flow. |

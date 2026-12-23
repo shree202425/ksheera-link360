@@ -66,13 +66,6 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false, 
     return ''
   }
 
-  function fillDemoCredentials() {
-    if (!demoAccount) return
-    setIdentifier(demoAccount.identifier)
-    setPassword(demoAccount.password)
-    setError('')
-  }
-
   async function submitAdminLogin(targetRoleId: AdminRoleId, nextIdentifier: string, nextPassword: string) {
     const response = await fetch('/api/auth/admin/login', {
       method: 'POST',
@@ -263,18 +256,6 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false, 
               {role.loginMethod === 'password' && <div className="flex flex-col gap-2"><div className="flex items-center justify-between"><Label htmlFor="password">{translate(role.passwordLabel ?? 'Password')}</Label>{role.forgotPassword && <Link href={`/login/${roleId}/forgot-password`} className="text-sm font-medium text-primary hover:underline">Forgot password?</Link>}</div><div className="relative"><LockKeyhole className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input id="password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" className="pl-9 pr-10" autoComplete="current-password" /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">{showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></div></div>}
               {!isFarmer && <label className="flex items-center gap-2 text-sm text-muted-foreground"><Checkbox checked={rememberMe} onCheckedChange={(checked) => setRememberMe(checked === true)} />Remember me on this device</label>}
               <Button type="submit" disabled={loading}>{loading ? <><Loader2 className="animate-spin" />Checking credentials</> : <>Sign in securely<ArrowRight data-icon="inline-end" /></>}</Button>
-              {demoAccount && <div className="rounded-xl border border-primary/25 bg-primary/5 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-primary">Demo-only credentials</p>
-                  <Badge variant="outline">Development and preview only</Badge>
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">Not available in production. Signing in still verifies this account is assigned to the selected role.</p>
-                <dl className="mt-3 grid gap-1 text-xs">
-                  <div className="flex items-baseline justify-between gap-3"><dt className="text-muted-foreground">User ID</dt><dd className="break-all font-mono">{demoAccount.identifier}</dd></div>
-                  <div className="flex items-baseline justify-between gap-3"><dt className="text-muted-foreground">Password</dt><dd className="font-mono">{demoAccount.password}</dd></div>
-                </dl>
-                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={fillDemoCredentials}>Use {demoAccount.roleLabel} demo credentials</Button>
-              </div>}
               {isFarmer && <div className="flex flex-col gap-2 border-t pt-4"><Button type="button" variant="outline" disabled={loading} onClick={() => void handleDemoLogin()}>{loading ? <><Loader2 className="animate-spin" />Starting demo session</> : <>Continue as demo farmer<ArrowRight data-icon="inline-end" /></>}</Button><p className="text-center text-xs text-muted-foreground">Development and preview only. Uses synthetic records; no SMS or real payment is sent.</p></div>}
             </form>}
 

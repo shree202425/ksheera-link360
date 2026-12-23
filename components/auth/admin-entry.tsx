@@ -42,7 +42,6 @@ export function AdminEntry({ demoAccounts = [], sessionExpired = false }: { demo
   const [signingInRole, setSigningInRole] = useState<AdminRoleId | null>(null)
   const selectedRole = adminRoles.find((role) => role.id === selectedId) ?? adminRoles[0]
   const SelectedIcon = selectedRole.icon
-  const demoForSelected = demoAccounts.find((account) => account.roleId === selectedId)
   const demoEnabled = demoAccounts.length > 0
 
   function selectRole(nextRole: AdminRoleId) {
@@ -180,19 +179,6 @@ export function AdminEntry({ demoAccounts = [], sessionExpired = false }: { demo
             </div>
             <Button type="submit" disabled={loading}>{loading ? <><Loader2 className="animate-spin" />Verifying credentials</> : <>Sign in securely<ArrowRight data-icon="inline-end" /></>}</Button>
           </form>
-
-          {demoEnabled && demoForSelected && <div className="rounded-2xl border border-primary/25 bg-primary/5 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-primary">Demo-only credentials</p>
-              <Badge variant="outline">Development and preview only</Badge>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">These synthetic accounts are never enabled in production.</p>
-            <dl className="mt-3 grid gap-2 text-xs">
-              <div className="flex items-baseline justify-between gap-3"><dt className="text-muted-foreground">User ID</dt><dd className="break-all font-mono">{demoForSelected.identifier}</dd></div>
-              <div className="flex items-baseline justify-between gap-3"><dt className="text-muted-foreground">Password</dt><dd className="font-mono">{demoForSelected.password}</dd></div>
-            </dl>
-            <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => applyDemoAccount(demoForSelected)}>Use {demoForSelected.roleLabel} demo account</Button>
-          </div>}
 
           <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" /><span>Protected access</span><span className="h-px flex-1 bg-border" /></div>
           <p className="text-center text-sm text-muted-foreground">New to KsheeraLink? <Link href="/login/super-admin/register" className="font-medium text-primary hover:underline">Create account</Link></p>

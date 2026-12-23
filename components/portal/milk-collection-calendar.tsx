@@ -39,6 +39,11 @@ function shiftLabel(value: FarmerCollection['session']) {
   return value === 'morning' ? 'Morning' : 'Evening'
 }
 
+// The demo society is in Karnataka, so "today" follows IST instead of the viewer's UTC clock.
+function istToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+}
+
 export function MilkCollectionCalendar() {
   const [month, setMonth] = useState('')
   const [selectedDate, setSelectedDate] = useState('')
@@ -47,9 +52,9 @@ export function MilkCollectionCalendar() {
   useEffect(() => {
     // Open the demo account on its latest seeded month; Today remains available
     // for navigating to the current calendar month.
-    const seededMonth = '2026-11'
+    const seededMonth = '2026-12'
     setMonth(seededMonth)
-    setSelectedDate(`${seededMonth}-19`)
+    setSelectedDate(`${seededMonth}-25`)
   }, [])
 
   const query = month ? `/farmers/me/milk-collections/calendar?month=${month}&selected_date=${selectedDate}${shift === 'all' ? '' : `&shift=${shift}`}` : null
@@ -79,13 +84,13 @@ export function MilkCollectionCalendar() {
 
   const selectedRecords = data?.selected_records ?? []
   const selectedSummary = data?.summary
-  const today = new Date().toISOString().slice(0, 10)
+  const today = istToday()
 
   return <Card>
     <CardHeader className="gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><CardTitle className="flex items-center gap-2"><CalendarDays className="size-5 text-primary" />Collection calendar</CardTitle><CardDescription>Select a date to view stored morning and evening collection records.</CardDescription></div>
-        <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => { const now = new Date(); const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`; setMonth(currentMonth); setSelectedDate(today) }}>Today</Button><Button size="sm" variant="ghost" onClick={() => { setSelectedDate(''); void mutate() }}>Clear selection</Button></div>
+        <div><CardTitle className="flex items-center gap-2"><CalendarDays className="size-5 text-primary" />Collection calendar</CardTitle><CardDescription>Select a date to view stored morning and evening collection records. Every entry is synthetic demo data, not a verified society weighment.</CardDescription></div>
+        <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => { setMonth(today.slice(0, 7)); setSelectedDate(today) }}>Today</Button><Button size="sm" variant="ghost" onClick={() => { setSelectedDate(''); void mutate() }}>Clear selection</Button></div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><Button aria-label="Previous month" size="icon-sm" variant="outline" onClick={() => moveMonth(-1)}><ChevronLeft /></Button><p className="min-w-36 text-center font-semibold">{monthLabel(month)}</p><Button aria-label="Next month" size="icon-sm" variant="outline" onClick={() => moveMonth(1)}><ChevronRight /></Button></div><div className="flex items-center gap-2"><label htmlFor="calendar-shift" className="text-sm text-muted-foreground">Shift</label><select id="calendar-shift" value={shift} onChange={(event) => setShift(event.target.value as typeof shift)} className="h-9 rounded-md border border-input bg-background px-2 text-sm"><option value="all">All collections</option><option value="morning">Morning</option><option value="evening">Evening</option></select></div></div>
     </CardHeader>

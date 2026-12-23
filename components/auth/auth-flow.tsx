@@ -1,0 +1,251 @@
+'use client'
+
+import { FormEvent, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, LockKeyhole, MapPin, RefreshCw, Smartphone, UserRound, XCircle } from 'lucide-react'
+import { Logo } from '@/components/brand/logo'
+import { ThemeToggle } from '@/components/brand/theme-toggle'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
+import { ADMIN_ROLE_OPTIONS, getAuthRole, type LoginMethod } from '@/lib/auth-config'
+import { apiClient, ApiError, clearAccessToken, isDemoTransportEnabled, setAccessToken, setDemoTransportEnabled } from '@/services/api/client'
+import { setPortalSession } from '@/components/auth/sign-out-control'
+import { useLanguage } from '@/components/providers/language-provider'
+const APPLICATION_STATE = 'Karnataka'
+const districtOptions = ['Bengaluru Rural', 'Mysuru', 'Mandya']
+const talukOptions = ['Ramanagara', 'Maddur', 'Nanjangud']
+
+function isValidIdentifier(value: string, method: LoginMethod) {
+  if (!value.trim()) return false
+  if (method === 'mobile') return value.replace(/\D/g, '').length >= 10
+  if (method === 'farmer-id') return value.trim().length >= 4
+  return value.trim().length >= 4
+}
+
+type AuthStep = 'login' | 'otp' | 'selection' | 'success'
+
+export function AuthFlow({ type, initialStep = 'login', sessionExpired = false }: { type: string; initialStep?: AuthStep; sessionExpired?: boolean }) {
+  const role = getAuthRole(type)
+  const roleId = role.roleId
+  const router = useRouter()
+  const { translate } = useLanguage()
+  const [method, setMethod] = useState<LoginMethod>(role.loginMethod)
+  const [step, setStep] = useState<AuthStep>(initialStep)
+  const [identifier, setIdentifier] = useState('')
+  const [password, setPassword] = useState('')
+  const [otp, setOtp] = useState('')
+  const [demoOtpCode, setDemoOtpCode] = useState('')
+  const [rememberMe, setRememberMe] = useState(true)
+  const [showPassword, setShowPassword] = useState(false)
+  const [location, setLocation] = useState(APPLICATION_STATE)
+  const [district, setDistrict] = useState('')
+  const [taluk, setTaluk] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [demoMode, setDemoMode] = useState(false)
+  const expired = sessionExpired
+  const portalPath = `/portal/${roleId}`
+  const displayMethod = useMemo(() => method === 'farmer-id' ? 'Farmer ID' : method === 'mobile' ? 'mobile number' : 'User ID', [method])
+
+  function validateLogin() {
+    if (!isValidIdentifier(identifier, method)) return `Enter a valid ${displayMethod}.`
+    if (role.loginMethod === 'password' && password.length < 6) return 'Password must be at least 6 characters.'
+    if (role.stateSelection && location !== APPLICATION_STATE) return 'KsheeraLink 360 is available only in Karnataka.'
+    return ''
+  }
+
+  function roleCode() {
+    return roleId === 'state-admin' ? 'STATE_KMF_ADMIN' : roleId === 'society-admin' ? 'SOCIETY_ADMIN' : roleId === 'ai-doctor' ? 'AI_DOCTOR' : roleId === 'insurance-officer' ? 'INSURANCE_OFFICER' : 'SUPER_ADMIN'
+  }
+
+  function enterDemoMode() {
+    void handleDemoLogin()
+  }
+
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    const validationError = validateLogin()
+    if (validationError) { setError(validationError); return }
+    setLoading(true)
+    try {
+      if (role.loginMethod === 'password') {
+        const result = await apiClient.post<{ access_token?: string; refresh_token?: string; requires_otp?: boolean; data?: { access_token?: string; refresh_token?: string; requires_otp?: boolean } }>(role.twoStep ? '/auth/admin/login' : '/auth/login', { identifier, email: identifier, password, role: roleId === 'state-admin' ? 'STATE_KMF_ADMIN' : roleId === 'society-admin' ? 'SOCIETY_ADMIN' : roleId === 'ai-doctor' ? 'AI_DOCTOR' : roleId === 'insurance-officer' ? 'INSURANCE_OFFICER' : 'SUPER_ADMIN' })
+        const authResult = result.data ?? result
+        if (authResult.access_token) setAccessToken(authResult.access_token)
+        if (role.stateSelection) setStep('selection')
+        else if (role.twoStep) setStep('otp')
+        else { setPortalSession(roleId); setStep('success') }
+      } else {
+        const result = await apiClient.post<{ data?: { demo_code?: string } }>('/auth/farmer/request-otp', { destination: identifier, purpose: 'farmer_login' })
+        setDemoOtpCode(result.data?.demo_code ?? '')
+        setStep('otp')
+      }
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : 'Unable to sign in. Try again.')
+    } finally { setLoading(false) }
+  }
+
+  async function handleDemoLogin() {
+    setLoading(true)
+    setError('')
+    if (roleId === 'farmer') {
+      setDemoTransportEnabled(false)
+      clearAccessToken()
+      setPortalSession(roleId, { demo: true, previewDemo: true })
+      setDemoMode(true)
+      setStep('success')
+      setLoading(false)
+      return
+    }
+    try {
+      const result = await apiClient.post<{ data?: { access_token?: string }; access_token?: string }>('/auth/admin/demo-login', { role: roleCode() })
+      const token = result.data?.access_token ?? result.access_token
+      if (!token) throw new ApiError('Demo sign-in did not return an access token.', 'UNKNOWN')
+      setDemoTransportEnabled(false)
+      setAccessToken(token)
+      setPortalSession(roleId, { demo: true })
+      setDemoMode(true)
+      setStep('success')
+    } catch (cause) {
+      const canUsePreviewDemo = process.env.NEXT_PUBLIC_DEMO_AUTH_ENABLED === 'true'
+        && cause instanceof ApiError
+        && (cause.code === 'NETWORK_ERROR' || cause.status === 404 || cause.status === 502 || cause.status === 503)
+      if (canUsePreviewDemo) {
+        setDemoTransportEnabled(true)
+        setPortalSession(roleId, { demo: true, previewDemo: true })
+        setDemoMode(true)
+        setStep('success')
+      } else {
+        setError(cause instanceof ApiError ? cause.message : 'Unable to start the demo session.')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleOtp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!/^\d{6}$/.test(otp)) { setError('Enter the 6-digit verification code.'); return }
+    setLoading(true)
+    setError('')
+    try {
+      if (role.twoStep) {
+        const result = await apiClient.post<{ data?: { access_token?: string }; access_token?: string }>('/auth/admin/verify-otp', { destination: identifier, code: otp, role: roleId === 'state-admin' ? 'STATE_KMF_ADMIN' : roleId === 'society-admin' ? 'SOCIETY_ADMIN' : roleId === 'ai-doctor' ? 'AI_DOCTOR' : roleId === 'insurance-officer' ? 'INSURANCE_OFFICER' : 'SUPER_ADMIN' })
+        const token = result.data?.access_token ?? result.access_token
+        if (token) setAccessToken(token)
+      } else if (role.loginMethod === 'mobile') {
+        const result = await apiClient.post<{ data?: { access_token?: string }; access_token?: string }>('/auth/farmer/verify-otp', { destination: identifier, code: otp })
+        const token = result.data?.access_token ?? result.access_token
+        if (token) setAccessToken(token)
+      }
+      setPortalSession(roleId)
+      setStep('success')
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : 'Unable to verify the code. Try again.')
+    } finally { setLoading(false) }
+  }
+
+  async function handleResendOtp() {
+    setLoading(true)
+    setError('')
+    setOtp('')
+    try {
+      if (roleId === 'farmer') {
+        const result = await apiClient.post<{ data?: { demo_code?: string } }>('/auth/farmer/request-otp', { destination: identifier, purpose: 'farmer_login' })
+        setDemoOtpCode(result.data?.demo_code ?? '')
+      } else if (role.twoStep) {
+        await apiClient.post('/auth/admin/request-otp', { destination: identifier, purpose: 'admin_login' })
+      }
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : 'Unable to request another verification code.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function handleSelection(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!location || !district || !taluk) { setError('Complete the state, district, and taluk selection.'); return }
+    setError('')
+    setStep('otp')
+  }
+
+  return (
+    <main className="min-h-dvh bg-secondary/40">
+      <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
+        <Link href="/"><Logo /></Link>
+        <div className="flex items-center gap-3"><Badge variant="outline" className="hidden sm:inline-flex">Demo environment</Badge><ThemeToggle /></div>
+      </header>
+      <div className="mx-auto grid min-h-[calc(100dvh-5rem)] max-w-7xl items-center gap-12 px-5 py-10 sm:px-8 lg:grid-cols-[1fr_0.86fr]">
+        <section className="hidden lg:block">
+          <Badge className="mb-5">{role.eyebrow}</Badge>
+          <h1 className="max-w-xl text-5xl font-bold tracking-tight text-balance">{step === 'success' ? 'You are ready to continue.' : role.label}</h1>
+          <p className="mt-5 max-w-lg text-lg leading-relaxed text-muted-foreground">{translate(role.description)}</p>
+          <div className="mt-8 flex flex-col gap-4">{role.features.map((feature) => <div key={feature} className="flex items-center gap-3 text-sm font-medium"><span className="grid size-7 place-items-center rounded-full bg-primary/10 text-primary"><CheckCircle2 className="size-4" /></span>{feature}</div>)}</div>
+        </section>
+
+        <Card className="mx-auto w-full max-w-md shadow-xl shadow-primary/5">
+          <CardContent className="pb-0 pt-5">
+            <Link href={step === 'login' ? '/' : `/login/${roleId}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+              <ArrowLeft className="size-4" aria-hidden="true" />Back
+            </Link>
+          </CardContent>
+          <CardHeader className="gap-3 pt-5">
+            <div className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">{step === 'otp' ? <KeyRound /> : step === 'selection' ? <MapPin /> : step === 'success' ? <CheckCircle2 /> : role.loginMethod === 'password' ? <LockKeyhole /> : <Smartphone />}</div>
+            <CardTitle className="text-2xl">{step === 'login' ? `Sign in to ${role.label}` : step === 'otp' ? 'Verify your identity' : step === 'selection' ? 'Choose your access area' : 'Authentication successful'}</CardTitle>
+            <CardDescription>{step === 'login' ? role.description : step === 'otp' ? `Enter the 6-digit code sent to your registered ${role.loginMethod === 'password' ? 'mobile number' : displayMethod}.` : step === 'selection' ? 'Select the administrative geography connected to your account.' : `Welcome back. Your ${role.label.toLowerCase()} demo is ready.`}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-5">
+            {roleId !== 'farmer' && step === 'login' && <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-secondary/35 p-3">
+              <Label htmlFor="admin-role">Select Admin Role</Label>
+              <select
+                id="admin-role"
+                value={roleId}
+                aria-label="Select Admin Role"
+                onChange={(event) => {
+                  const nextRole = event.target.value
+                  if (nextRole) router.push(`/login/${nextRole}`)
+                }}
+                className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
+              >
+                {ADMIN_ROLE_OPTIONS.map((option) => <option key={option.roleId} value={option.roleId}>{option.label}</option>)}
+              </select>
+              <p className="text-xs text-muted-foreground">Your selected role is checked again when you sign in.</p>
+            </div>}
+            {expired && step === 'login' && <div role="status" className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm text-warning-foreground"><RefreshCw className="mt-0.5 size-4 shrink-0" /><span><strong>Session expired.</strong> Sign in again to continue securely.</span></div>}
+            {demoMode && <div role="status" className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/10 p-4 text-sm text-primary"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /><span><strong>Demo access enabled.</strong> {isDemoTransportEnabled() ? 'This temporary preview session uses synthetic records.' : roleId === 'farmer' ? 'The demo profile and records are loaded from Neon. Payments and orders are simulated.' : 'This temporary preview session does not verify real credentials.'}</span></div>}
+            {error && <div role="alert" className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"><XCircle className="mt-0.5 size-4 shrink-0" />{error}</div>}
+
+            {step === 'login' && <form className="flex flex-col gap-5" onSubmit={handleLogin}>
+              {roleId === 'farmer' && <div className="flex gap-2 rounded-lg bg-secondary p-1"><Button type="button" variant={method === 'mobile' ? 'default' : 'ghost'} className="flex-1" onClick={() => { setMethod('mobile'); setError('') }}>Mobile OTP</Button><Button type="button" variant={method === 'farmer-id' ? 'default' : 'ghost'} className="flex-1" onClick={() => { setMethod('farmer-id'); setError('') }}>Farmer ID</Button></div>}
+              <div className="flex flex-col gap-2"><Label htmlFor="identifier">{method === 'farmer-id' ? 'Farmer ID' : role.identifierLabel}</Label><div className="relative"><UserRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input id="identifier" value={identifier} onChange={(event) => setIdentifier(event.target.value)} placeholder={method === 'farmer-id' ? 'KL-FAR-0419' : role.identifierPlaceholder} className="pl-9" autoComplete="username" /></div></div>
+              {role.loginMethod === 'password' && <div className="flex flex-col gap-2"><div className="flex items-center justify-between"><Label htmlFor="password">{translate(role.passwordLabel ?? 'Password')}</Label>{role.forgotPassword && <Link href={`/login/${roleId}/forgot-password`} className="text-sm font-medium text-primary hover:underline">Forgot password?</Link>}</div><div className="relative"><LockKeyhole className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input id="password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" className="pl-9 pr-10" autoComplete="current-password" /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">{showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></div></div>}
+              {roleId !== 'farmer' && <label className="flex items-center gap-2 text-sm text-muted-foreground"><Checkbox checked={rememberMe} onCheckedChange={(checked) => setRememberMe(checked === true)} />Remember me on this device</label>}
+              <Button type="submit" disabled={loading}>{loading ? <><Loader2 className="animate-spin" />Checking credentials</> : <>Continue securely<ArrowRight data-icon="inline-end" /></>}</Button>
+              {roleId === 'farmer' && <div className="flex flex-col gap-2 border-t pt-4"><Button type="button" variant="outline" disabled={loading} onClick={() => void handleDemoLogin()}>{loading ? <><Loader2 className="animate-spin" />Starting demo session</> : <>Continue as demo farmer<ArrowRight data-icon="inline-end" /></>}</Button><p className="text-center text-xs text-muted-foreground">Development and preview only. Uses synthetic records; no SMS or real payment is sent.</p></div>}
+              {roleId !== 'farmer' && process.env.NEXT_PUBLIC_DEMO_AUTH_ENABLED === 'true' && <><Button type="button" variant="outline" onClick={enterDemoMode}>Enter demo access<ArrowRight data-icon="inline-end" /></Button><p className="text-center text-xs text-muted-foreground">Backend unavailable? Use demo access to explore this portal.</p></>}
+            </form>}
+
+            {step === 'selection' && <form className="flex flex-col gap-5" onSubmit={handleSelection}><div className="flex flex-col gap-2"><Label htmlFor="state">Application state</Label><select id="state" value={location} disabled className="h-10 rounded-lg border border-input bg-muted px-3 text-sm"><option value={APPLICATION_STATE}>{APPLICATION_STATE}, India</option></select><p className="text-xs text-muted-foreground">KsheeraLink 360 currently serves Karnataka only.</p></div><div className="flex flex-col gap-2"><Label htmlFor="district">District</Label><select id="district" value={district} onChange={(event) => setDistrict(event.target.value)} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="">Select district</option>{districtOptions.map((item) => <option key={item}>{item}</option>)}</select></div><div className="flex flex-col gap-2"><Label htmlFor="taluk">Taluk</Label><select id="taluk" value={taluk} onChange={(event) => setTaluk(event.target.value)} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="">Select taluk</option>{talukOptions.map((item) => <option key={item}>{item}</option>)}</select></div><Button type="submit">Continue to OTP<ArrowRight data-icon="inline-end" /></Button></form>}
+
+              {step === 'otp' && <form className="flex flex-col gap-5" onSubmit={handleOtp}><div className="flex flex-col gap-2"><Label htmlFor="otp">One-time password</Label><Input id="otp" inputMode="numeric" maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, ''))} placeholder="Enter 6-digit code" className="text-center text-xl tracking-[0.45em]" autoComplete="one-time-code" /><p className="text-xs text-muted-foreground">Use the verification code sent to your registered contact.</p>{roleId === 'farmer' && demoOtpCode && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning-foreground">Development demo code: <strong>{demoOtpCode}</strong>. No SMS or email was sent.</p>}</div><Button type="submit" disabled={loading}>{loading ? <><Loader2 className="animate-spin" />Verifying code</> : <>Verify and continue<ArrowRight data-icon="inline-end" /></>}</Button><Button type="button" variant="ghost" onClick={handleResendOtp} disabled={loading}>{loading ? 'Requesting code…' : 'Resend code'}</Button></form>}
+
+
+            {step === 'success' && <div className="flex flex-col gap-4"><div className="flex items-start gap-3 rounded-xl bg-success/10 p-4 text-sm text-success"><CheckCircle2 className="mt-0.5 size-5 shrink-0" /><span><strong>{demoMode ? 'Demo access ready.' : 'Verified successfully.'}</strong> {demoMode ? (roleId === 'farmer' ? (isDemoTransportEnabled() ? 'This preview session uses synthetic records because the backend is unavailable. No SMS or real payment is sent.' : 'This development-only sign-in uses the persisted demo farmer account. Records and payments are simulated; no SMS was sent.') : 'This is a temporary preview session; no real credentials were checked.') : 'Your FastAPI session is active for this browser session.'}</span></div><Button onClick={() => router.push(portalPath)}>Open {role.label}<ArrowRight data-icon="inline-end" /></Button><Button variant="outline" onClick={() => router.push(`${portalPath}?session=expired`)}>Preview session expired state</Button></div>}
+
+            {step === 'login' && <><Separator /><div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">{role.register ? <span>New to KsheeraLink? <Link href={`/login/${roleId}/register`} className="font-medium text-primary hover:underline">Create account</Link></span> : <span>Need access help?</span>}</div></>}
+
+          </CardContent>
+        </Card>
+      </div>
+
+    </main>
+  )
+}

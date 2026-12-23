@@ -1,0 +1,6 @@
+# Optional dependencies for the configured AI4Bharat IndicTrans2 translation worker.
+torch>=2.2,<3
+transformers>=4.38,<5
+sentencepiece>=0.1.99,<1
+sacremoses>=0.1.1,<1
+ctranslate2>=4.4,<5

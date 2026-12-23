@@ -15,6 +15,7 @@ from app.core.demo import (
     DEMO_FARMER_NAME,
     DEMO_FARMER_USER_ID,
     DEMO_REFERENCE_DATE,
+    DEMO_REFERENCE_LAST_SESSION,
 )
 from app.database.session import SessionLocal
 from app.models.auth import AuthUser
@@ -39,11 +40,13 @@ def stable_id(kind: str, reference: str) -> str:
     return str(uuid5(NAMESPACE_URL, f"ksheeralink-demo:{kind}:{reference}"))
 
 
-def seed_collection_values(reference_date: date):
+def seed_collection_values(reference_date: date, last_session: str = "evening"):
     days = [date(2026, 1, 1) + timedelta(days=offset) for offset in range((reference_date - date(2026, 1, 1)).days + 1)]
     index = 0
     for collected_on in days:
         for shift, collected_time in (("morning", time(5, 30)), ("evening", time(17, 30))):
+            if collected_on == reference_date and shift == "evening" and last_session == "morning":
+                continue
             quantity = Decimal(72 + (index * 17) % 85) / Decimal(10)
             fat = Decimal(32 + (index * 7) % 16) / Decimal(10)
             snf = Decimal(82 + (index * 5) % 10) / Decimal(10)
@@ -179,7 +182,7 @@ async def seed_demo_farmer() -> None:
                 db.add(item)
 
         collections_by_month: dict[tuple[int, int], Decimal] = {}
-        for values in seed_collection_values(reference_date):
+        for values in seed_collection_values(reference_date, DEMO_REFERENCE_LAST_SESSION):
             record_id = values["id"]
             record = await db.get(FarmerCollectionRecord, record_id)
             if record is None:
@@ -270,13 +273,26 @@ async def seed_demo_farmer() -> None:
                 db.add(FarmerSchemeRecord(id=scheme_id, name=name, description=description, category=category, eligibility=eligibility, benefits=benefits, required_documents=documents, application_procedure=procedure, source_label=source, official_url=None, deadline=None, is_verified=False, status="published"))
 
         notification_items = [
-            ("milk_collection", "Demo collection history ready", "Historical collection records are available in this simulated account.", "collection", stable_id("collection", f"{reference_date.isoformat()}:evening")),
+            ("milk_collection", "Demo collection history ready", "Historical collection records are available in this simulated account.", "collection", stable_id("collection", f"{reference_date.isoformat()}:{DEMO_REFERENCE_LAST_SESSION}")),
             ("payments", "Payment history is simulated", "Payment periods and ledger settlements are sample records; no bank transfer is represented.", "payment", stable_id("payment", "PAY-DEMO-2026-11")),
         ]
         for index, (category, title, message, related_type, related_id) in enumerate(notification_items):
+            created_at = datetime.combine(reference_date - timedelta(days=index), time(8), tzinfo=timezone.utc)
             notification_id = stable_id("notification", f"seed:{category}:{related_id}")
-            if await db.get(FarmerNotificationRecord, notification_id) is None:
-                db.add(FarmerNotificationRecord(id=notification_id, farmer_id=DEMO_FARMER_USER_ID, category=category, title=title, message=message, related_type=related_type, related_id=related_id, is_read=index > 0, created_at=datetime.combine(reference_date - timedelta(days=index), time(8), tzinfo=timezone.utc)))
+            existing = await db.execute(
+                select(FarmerNotificationRecord)
+                .where(FarmerNotificationRecord.farmer_id == DEMO_FARMER_USER_ID, FarmerNotificationRecord.category == category)
+                .order_by(FarmerNotificationRecord.created_at.desc())
+            )
+            record = existing.scalars().first()
+            if record is None:
+                db.add(FarmerNotificationRecord(id=notification_id, farmer_id=DEMO_FARMER_USER_ID, category=category, title=title, message=message, related_type=related_type, related_id=related_id, is_read=index > 0, created_at=created_at))
+            else:
+                record.title = title
+                record.message = message
+                record.related_type = related_type
+                record.related_id = related_id
+                record.created_at = created_at
 
         await db.commit()
         print(f"Seeded demo farmer {DEMO_FARMER_IDENTIFIER} with stable synthetic records through {reference_date.isoformat()}.")

@@ -18,7 +18,7 @@ export function LandingHero() {
           <p className="max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
             KsheeraLink 360 unifies farmers, cooperative societies, veterinary care,
             livestock insurance and government administration into a single, secure,
-            AI-driven platform — from the milk can to the treasury.
+            digital platform — from the milk can to the treasury.
           </p>
 
           <div className="flex flex-col gap-3 sm:flex-row">

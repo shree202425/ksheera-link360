@@ -14,9 +14,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { ADMIN_ROLE_OPTIONS, getAuthRole, type LoginMethod } from '@/lib/auth-config'
+import type { AdminRoleId, DemoCredentialView } from '@/lib/admin-roles'
 import { apiClient, ApiError, clearAccessToken, isDemoTransportEnabled, setAccessToken, setDemoTransportEnabled } from '@/services/api/client'
 import { setPortalSession } from '@/components/auth/sign-out-control'
+import { DemoAccountsDropdown } from '@/components/auth/demo-accounts-dropdown'
 import { useLanguage } from '@/components/providers/language-provider'
+
 const APPLICATION_STATE = 'Karnataka'
 const districtOptions = ['Bengaluru Rural', 'Mysuru', 'Mandya']
 const talukOptions = ['Ramanagara', 'Maddur', 'Nanjangud']
@@ -30,15 +33,17 @@ function isValidIdentifier(value: string, method: LoginMethod) {
 
 type AuthStep = 'login' | 'otp' | 'selection' | 'success'
 
-export function AuthFlow({ type, initialStep = 'login', sessionExpired = false }: { type: string; initialStep?: AuthStep; sessionExpired?: boolean }) {
+export function AuthFlow({ type, initialStep = 'login', sessionExpired = false, demoAccounts = [] }: { type: string; initialStep?: AuthStep; sessionExpired?: boolean; demoAccounts?: DemoCredentialView[] }) {
   const role = getAuthRole(type)
   const roleId = role.roleId
+  const isFarmer = roleId === 'farmer'
   const router = useRouter()
   const { translate } = useLanguage()
+  const demoAccount = isFarmer ? undefined : demoAccounts.find((account) => account.roleId === roleId)
   const [method, setMethod] = useState<LoginMethod>(role.loginMethod)
   const [step, setStep] = useState<AuthStep>(initialStep)
-  const [identifier, setIdentifier] = useState('')
-  const [password, setPassword] = useState('')
+  const [identifier, setIdentifier] = useState(demoAccount?.identifier ?? '')
+  const [password, setPassword] = useState(demoAccount?.password ?? '')
   const [otp, setOtp] = useState('')
   const [demoOtpCode, setDemoOtpCode] = useState('')
   const [rememberMe, setRememberMe] = useState(true)
@@ -48,6 +53,7 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false }
   const [taluk, setTaluk] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [signingInRole, setSigningInRole] = useState<AdminRoleId | null>(null)
   const [demoMode, setDemoMode] = useState(false)
   const expired = sessionExpired
   const portalPath = `/portal/${roleId}`
@@ -60,12 +66,29 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false }
     return ''
   }
 
-  function roleCode() {
-    return roleId === 'state-admin' ? 'STATE_KMF_ADMIN' : roleId === 'society-admin' ? 'SOCIETY_ADMIN' : roleId === 'ai-doctor' ? 'AI_DOCTOR' : roleId === 'insurance-officer' ? 'INSURANCE_OFFICER' : 'SUPER_ADMIN'
-  }
-
-  function enterDemoMode() {
-    void handleDemoLogin()
+  async function submitAdminLogin(targetRoleId: AdminRoleId, nextIdentifier: string, nextPassword: string) {
+    const response = await fetch('/api/auth/admin/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: targetRoleId, identifier: nextIdentifier.trim(), password: nextPassword }),
+    })
+    const payload = await response.json().catch(() => null) as { ok?: boolean; redirect?: string; requiresOtp?: boolean; message?: string } | null
+    if (!response.ok) {
+      setError(payload?.message ?? 'Unable to sign in. Try again.')
+      return
+    }
+    if (payload?.requiresOtp) {
+      if (targetRoleId === roleId) setStep(role.stateSelection ? 'selection' : 'otp')
+      else router.push(`/login/${targetRoleId}`)
+      return
+    }
+    if (payload?.redirect) {
+      router.replace(payload.redirect)
+      router.refresh()
+      return
+    }
+    setError('Sign-in completed without a redirect target. Try again.')
   }
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
@@ -75,59 +98,48 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false }
     if (validationError) { setError(validationError); return }
     setLoading(true)
     try {
-      if (role.loginMethod === 'password') {
-        const result = await apiClient.post<{ access_token?: string; refresh_token?: string; requires_otp?: boolean; data?: { access_token?: string; refresh_token?: string; requires_otp?: boolean } }>(role.twoStep ? '/auth/admin/login' : '/auth/login', { identifier, email: identifier, password, role: roleId === 'state-admin' ? 'STATE_KMF_ADMIN' : roleId === 'society-admin' ? 'SOCIETY_ADMIN' : roleId === 'ai-doctor' ? 'AI_DOCTOR' : roleId === 'insurance-officer' ? 'INSURANCE_OFFICER' : 'SUPER_ADMIN' })
-        const authResult = result.data ?? result
-        if (authResult.access_token) setAccessToken(authResult.access_token)
-        if (role.stateSelection) setStep('selection')
-        else if (role.twoStep) setStep('otp')
-        else { setPortalSession(roleId); setStep('success') }
-      } else {
-        const result = await apiClient.post<{ data?: { demo_code?: string } }>('/auth/farmer/request-otp', { destination: identifier, purpose: 'farmer_login' })
-        setDemoOtpCode(result.data?.demo_code ?? '')
-        setStep('otp')
+      if (!isFarmer) {
+        await submitAdminLogin(roleId as AdminRoleId, identifier, password)
+        return
       }
+      const result = await apiClient.post<{ data?: { demo_code?: string } }>('/auth/farmer/request-otp', { destination: identifier, purpose: 'farmer_login' })
+      setDemoOtpCode(result.data?.demo_code ?? '')
+      setStep('otp')
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : 'Unable to sign in. Try again.')
     } finally { setLoading(false) }
   }
 
-  async function handleDemoLogin() {
-    setLoading(true)
+  async function handleDemoSignIn(account: DemoCredentialView) {
     setError('')
-    if (roleId === 'farmer') {
-      setDemoTransportEnabled(false)
-      clearAccessToken()
-      setPortalSession(roleId, { demo: true, previewDemo: true })
-      setDemoMode(true)
-      setStep('success')
-      setLoading(false)
+    setSigningInRole(account.roleId)
+    try {
+      await submitAdminLogin(account.roleId, account.identifier, account.password)
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : 'Unable to sign in. Try again.')
+    } finally { setSigningInRole(null) }
+  }
+
+  function handleDemoUse(account: DemoCredentialView) {
+    if (account.roleId !== roleId) {
+      router.push(`/login/${account.roleId}`)
       return
     }
-    try {
-      const result = await apiClient.post<{ data?: { access_token?: string }; access_token?: string }>('/auth/admin/demo-login', { role: roleCode() })
-      const token = result.data?.access_token ?? result.access_token
-      if (!token) throw new ApiError('Demo sign-in did not return an access token.', 'UNKNOWN')
-      setDemoTransportEnabled(false)
-      setAccessToken(token)
-      setPortalSession(roleId, { demo: true })
-      setDemoMode(true)
-      setStep('success')
-    } catch (cause) {
-      const canUsePreviewDemo = process.env.NEXT_PUBLIC_DEMO_AUTH_ENABLED === 'true'
-        && cause instanceof ApiError
-        && (cause.code === 'NETWORK_ERROR' || cause.status === 404 || cause.status === 502 || cause.status === 503)
-      if (canUsePreviewDemo) {
-        setDemoTransportEnabled(true)
-        setPortalSession(roleId, { demo: true, previewDemo: true })
-        setDemoMode(true)
-        setStep('success')
-      } else {
-        setError(cause instanceof ApiError ? cause.message : 'Unable to start the demo session.')
-      }
-    } finally {
-      setLoading(false)
-    }
+    setIdentifier(account.identifier)
+    setPassword(account.password)
+    setError('')
+  }
+
+  async function handleDemoLogin() {
+    if (!isFarmer) return
+    setLoading(true)
+    setError('')
+    setDemoTransportEnabled(false)
+    clearAccessToken()
+    setPortalSession(roleId, { demo: true, previewDemo: true })
+    setDemoMode(true)
+    setStep('success')
+    setLoading(false)
   }
 
   async function handleOtp(event: FormEvent<HTMLFormElement>) {
@@ -136,15 +148,29 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false }
     setLoading(true)
     setError('')
     try {
-      if (role.twoStep) {
-        const result = await apiClient.post<{ data?: { access_token?: string }; access_token?: string }>('/auth/admin/verify-otp', { destination: identifier, code: otp, role: roleId === 'state-admin' ? 'STATE_KMF_ADMIN' : roleId === 'society-admin' ? 'SOCIETY_ADMIN' : roleId === 'ai-doctor' ? 'AI_DOCTOR' : roleId === 'insurance-officer' ? 'INSURANCE_OFFICER' : 'SUPER_ADMIN' })
-        const token = result.data?.access_token ?? result.access_token
-        if (token) setAccessToken(token)
-      } else if (role.loginMethod === 'mobile') {
-        const result = await apiClient.post<{ data?: { access_token?: string }; access_token?: string }>('/auth/farmer/verify-otp', { destination: identifier, code: otp })
-        const token = result.data?.access_token ?? result.access_token
-        if (token) setAccessToken(token)
+      if (!isFarmer) {
+        const response = await fetch('/api/auth/admin/verify-otp', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: roleId, destination: identifier.trim(), code: otp }),
+        })
+        const payload = await response.json().catch(() => null) as { ok?: boolean; redirect?: string; message?: string } | null
+        if (!response.ok) {
+          setError(payload?.message ?? 'Unable to verify the code. Try again.')
+          return
+        }
+        if (payload?.redirect) {
+          router.replace(payload.redirect)
+          router.refresh()
+          return
+        }
+        setError('Verification completed without a redirect target. Try again.')
+        return
       }
+      const result = await apiClient.post<{ data?: { access_token?: string }; access_token?: string }>('/auth/farmer/verify-otp', { destination: identifier, code: otp })
+      const token = result.data?.access_token ?? result.access_token
+      if (token) setAccessToken(token)
       setPortalSession(roleId)
       setStep('success')
     } catch (cause) {
@@ -157,7 +183,7 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false }
     setError('')
     setOtp('')
     try {
-      if (roleId === 'farmer') {
+      if (isFarmer) {
         const result = await apiClient.post<{ data?: { demo_code?: string } }>('/auth/farmer/request-otp', { destination: identifier, purpose: 'farmer_login' })
         setDemoOtpCode(result.data?.demo_code ?? '')
       } else if (role.twoStep) {
@@ -179,11 +205,11 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false }
 
   return (
     <main className="min-h-dvh bg-secondary/40">
-      <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-        <Link href="/"><Logo /></Link>
-        <div className="flex items-center gap-3"><Badge variant="outline" className="hidden sm:inline-flex">Demo environment</Badge><ThemeToggle /></div>
+      <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-8 sm:py-5">
+        <Link href="/" aria-label="KsheeraLink 360 home" className="shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Logo size="md" priority /></Link>
+        <div className="flex items-center gap-3"><Badge variant="outline" className="hidden sm:inline-flex">{demoAccount ? 'Demo environment' : 'Secure access'}</Badge><ThemeToggle /></div>
       </header>
-      <div className="mx-auto grid min-h-[calc(100dvh-5rem)] max-w-7xl items-center gap-12 px-5 py-10 sm:px-8 lg:grid-cols-[1fr_0.86fr]">
+      <div className="mx-auto grid min-h-[calc(100dvh-5rem)] max-w-7xl items-center gap-10 px-4 py-6 sm:gap-12 sm:px-8 sm:py-10 lg:grid-cols-[1fr_0.86fr]">
         <section className="hidden lg:block">
           <Badge className="mb-5">{role.eyebrow}</Badge>
           <h1 className="max-w-xl text-5xl font-bold tracking-tight text-balance">{step === 'success' ? 'You are ready to continue.' : role.label}</h1>
@@ -191,7 +217,7 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false }
           <div className="mt-8 flex flex-col gap-4">{role.features.map((feature) => <div key={feature} className="flex items-center gap-3 text-sm font-medium"><span className="grid size-7 place-items-center rounded-full bg-primary/10 text-primary"><CheckCircle2 className="size-4" /></span>{feature}</div>)}</div>
         </section>
 
-        <Card className="mx-auto w-full max-w-md shadow-xl shadow-primary/5">
+        <Card className="mx-auto w-full min-w-0 max-w-md overflow-visible shadow-xl shadow-primary/5">
           <CardContent className="pb-0 pt-5">
             <Link href={step === 'login' ? '/' : `/login/${roleId}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
               <ArrowLeft className="size-4" aria-hidden="true" />Back
@@ -203,7 +229,7 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false }
             <CardDescription>{step === 'login' ? role.description : step === 'otp' ? `Enter the 6-digit code sent to your registered ${role.loginMethod === 'password' ? 'mobile number' : displayMethod}.` : step === 'selection' ? 'Select the administrative geography connected to your account.' : `Welcome back. Your ${role.label.toLowerCase()} demo is ready.`}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
-            {roleId !== 'farmer' && step === 'login' && <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-secondary/35 p-3">
+            {!isFarmer && step === 'login' && <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-secondary/35 p-3">
               <Label htmlFor="admin-role">Select Admin Role</Label>
               <select
                 id="admin-role"
@@ -217,28 +243,27 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false }
               >
                 {ADMIN_ROLE_OPTIONS.map((option) => <option key={option.roleId} value={option.roleId}>{option.label}</option>)}
               </select>
-              <p className="text-xs text-muted-foreground">Your selected role is checked again when you sign in.</p>
+              <p className="text-xs text-muted-foreground">Your selected role is verified on the server when you sign in.</p>
             </div>}
+            {!isFarmer && step === 'login' && demoAccounts.length > 0 && <DemoAccountsDropdown accounts={demoAccounts} activeRoleId={roleId as AdminRoleId} signingInRole={signingInRole} onUse={handleDemoUse} onSignIn={(account) => void handleDemoSignIn(account)} />}
             {expired && step === 'login' && <div role="status" className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm text-warning-foreground"><RefreshCw className="mt-0.5 size-4 shrink-0" /><span><strong>Session expired.</strong> Sign in again to continue securely.</span></div>}
-            {demoMode && <div role="status" className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/10 p-4 text-sm text-primary"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /><span><strong>Demo access enabled.</strong> {isDemoTransportEnabled() ? 'This temporary preview session uses synthetic records.' : roleId === 'farmer' ? 'The demo profile and records are loaded from Neon. Payments and orders are simulated.' : 'This temporary preview session does not verify real credentials.'}</span></div>}
+            {demoMode && <div role="status" className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/10 p-4 text-sm text-primary"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /><span><strong>Demo access enabled.</strong> {isDemoTransportEnabled() ? 'This temporary preview session uses synthetic records.' : 'This development-only sign-in uses the persisted demo farmer account. Records and payments are simulated; no SMS was sent.'}</span></div>}
             {error && <div role="alert" className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"><XCircle className="mt-0.5 size-4 shrink-0" />{error}</div>}
 
-            {step === 'login' && <form className="flex flex-col gap-5" onSubmit={handleLogin}>
-              {roleId === 'farmer' && <div className="flex gap-2 rounded-lg bg-secondary p-1"><Button type="button" variant={method === 'mobile' ? 'default' : 'ghost'} className="flex-1" onClick={() => { setMethod('mobile'); setError('') }}>Mobile OTP</Button><Button type="button" variant={method === 'farmer-id' ? 'default' : 'ghost'} className="flex-1" onClick={() => { setMethod('farmer-id'); setError('') }}>Farmer ID</Button></div>}
+            {step === 'login' && <form className="flex flex-col gap-5" onSubmit={handleLogin} noValidate>
+              {isFarmer && <div className="flex gap-2 rounded-lg bg-secondary p-1"><Button type="button" variant={method === 'mobile' ? 'default' : 'ghost'} className="flex-1" onClick={() => { setMethod('mobile'); setError('') }}>Mobile OTP</Button><Button type="button" variant={method === 'farmer-id' ? 'default' : 'ghost'} className="flex-1" onClick={() => { setMethod('farmer-id'); setError('') }}>Farmer ID</Button></div>}
               <div className="flex flex-col gap-2"><Label htmlFor="identifier">{method === 'farmer-id' ? 'Farmer ID' : role.identifierLabel}</Label><div className="relative"><UserRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input id="identifier" value={identifier} onChange={(event) => setIdentifier(event.target.value)} placeholder={method === 'farmer-id' ? 'KL-FAR-0419' : role.identifierPlaceholder} className="pl-9" autoComplete="username" /></div></div>
               {role.loginMethod === 'password' && <div className="flex flex-col gap-2"><div className="flex items-center justify-between"><Label htmlFor="password">{translate(role.passwordLabel ?? 'Password')}</Label>{role.forgotPassword && <Link href={`/login/${roleId}/forgot-password`} className="text-sm font-medium text-primary hover:underline">Forgot password?</Link>}</div><div className="relative"><LockKeyhole className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input id="password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" className="pl-9 pr-10" autoComplete="current-password" /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">{showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></div></div>}
-              {roleId !== 'farmer' && <label className="flex items-center gap-2 text-sm text-muted-foreground"><Checkbox checked={rememberMe} onCheckedChange={(checked) => setRememberMe(checked === true)} />Remember me on this device</label>}
-              <Button type="submit" disabled={loading}>{loading ? <><Loader2 className="animate-spin" />Checking credentials</> : <>Continue securely<ArrowRight data-icon="inline-end" /></>}</Button>
-              {roleId === 'farmer' && <div className="flex flex-col gap-2 border-t pt-4"><Button type="button" variant="outline" disabled={loading} onClick={() => void handleDemoLogin()}>{loading ? <><Loader2 className="animate-spin" />Starting demo session</> : <>Continue as demo farmer<ArrowRight data-icon="inline-end" /></>}</Button><p className="text-center text-xs text-muted-foreground">Development and preview only. Uses synthetic records; no SMS or real payment is sent.</p></div>}
-              {roleId !== 'farmer' && process.env.NEXT_PUBLIC_DEMO_AUTH_ENABLED === 'true' && <><Button type="button" variant="outline" onClick={enterDemoMode}>Enter demo access<ArrowRight data-icon="inline-end" /></Button><p className="text-center text-xs text-muted-foreground">Backend unavailable? Use demo access to explore this portal.</p></>}
+              {!isFarmer && <label className="flex items-center gap-2 text-sm text-muted-foreground"><Checkbox checked={rememberMe} onCheckedChange={(checked) => setRememberMe(checked === true)} />Remember me on this device</label>}
+              <Button type="submit" disabled={loading}>{loading ? <><Loader2 className="animate-spin" />Checking credentials</> : <>Sign in securely<ArrowRight data-icon="inline-end" /></>}</Button>
+              {isFarmer && <div className="flex flex-col gap-2 border-t pt-4"><Button type="button" variant="outline" disabled={loading} onClick={() => void handleDemoLogin()}>{loading ? <><Loader2 className="animate-spin" />Starting demo session</> : <>Continue as demo farmer<ArrowRight data-icon="inline-end" /></>}</Button><p className="text-center text-xs text-muted-foreground">Development and preview only. Uses synthetic records; no SMS or real payment is sent.</p></div>}
             </form>}
 
             {step === 'selection' && <form className="flex flex-col gap-5" onSubmit={handleSelection}><div className="flex flex-col gap-2"><Label htmlFor="state">Application state</Label><select id="state" value={location} disabled className="h-10 rounded-lg border border-input bg-muted px-3 text-sm"><option value={APPLICATION_STATE}>{APPLICATION_STATE}, India</option></select><p className="text-xs text-muted-foreground">KsheeraLink 360 currently serves Karnataka only.</p></div><div className="flex flex-col gap-2"><Label htmlFor="district">District</Label><select id="district" value={district} onChange={(event) => setDistrict(event.target.value)} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="">Select district</option>{districtOptions.map((item) => <option key={item}>{item}</option>)}</select></div><div className="flex flex-col gap-2"><Label htmlFor="taluk">Taluk</Label><select id="taluk" value={taluk} onChange={(event) => setTaluk(event.target.value)} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="">Select taluk</option>{talukOptions.map((item) => <option key={item}>{item}</option>)}</select></div><Button type="submit">Continue to OTP<ArrowRight data-icon="inline-end" /></Button></form>}
 
-              {step === 'otp' && <form className="flex flex-col gap-5" onSubmit={handleOtp}><div className="flex flex-col gap-2"><Label htmlFor="otp">One-time password</Label><Input id="otp" inputMode="numeric" maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, ''))} placeholder="Enter 6-digit code" className="text-center text-xl tracking-[0.45em]" autoComplete="one-time-code" /><p className="text-xs text-muted-foreground">Use the verification code sent to your registered contact.</p>{roleId === 'farmer' && demoOtpCode && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning-foreground">Development demo code: <strong>{demoOtpCode}</strong>. No SMS or email was sent.</p>}</div><Button type="submit" disabled={loading}>{loading ? <><Loader2 className="animate-spin" />Verifying code</> : <>Verify and continue<ArrowRight data-icon="inline-end" /></>}</Button><Button type="button" variant="ghost" onClick={handleResendOtp} disabled={loading}>{loading ? 'Requesting code…' : 'Resend code'}</Button></form>}
+            {step === 'otp' && <form className="flex flex-col gap-5" onSubmit={handleOtp}><div className="flex flex-col gap-2"><Label htmlFor="otp">One-time password</Label><Input id="otp" inputMode="numeric" maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, ''))} placeholder="Enter 6-digit code" className="text-center text-xl tracking-[0.45em]" autoComplete="one-time-code" /><p className="text-xs text-muted-foreground">Use the verification code sent to your registered contact.</p>{isFarmer && demoOtpCode && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning-foreground">Development demo code: <strong>{demoOtpCode}</strong>. No SMS or email was sent.</p>}</div><Button type="submit" disabled={loading}>{loading ? <><Loader2 className="animate-spin" />Verifying code</> : <>Verify and continue<ArrowRight data-icon="inline-end" /></>}</Button><Button type="button" variant="ghost" onClick={handleResendOtp} disabled={loading}>{loading ? 'Requesting code…' : 'Resend code'}</Button></form>}
 
-
-            {step === 'success' && <div className="flex flex-col gap-4"><div className="flex items-start gap-3 rounded-xl bg-success/10 p-4 text-sm text-success"><CheckCircle2 className="mt-0.5 size-5 shrink-0" /><span><strong>{demoMode ? 'Demo access ready.' : 'Verified successfully.'}</strong> {demoMode ? (roleId === 'farmer' ? (isDemoTransportEnabled() ? 'This preview session uses synthetic records because the backend is unavailable. No SMS or real payment is sent.' : 'This development-only sign-in uses the persisted demo farmer account. Records and payments are simulated; no SMS was sent.') : 'This is a temporary preview session; no real credentials were checked.') : 'Your FastAPI session is active for this browser session.'}</span></div><Button onClick={() => router.push(portalPath)}>Open {role.label}<ArrowRight data-icon="inline-end" /></Button><Button variant="outline" onClick={() => router.push(`${portalPath}?session=expired`)}>Preview session expired state</Button></div>}
+            {step === 'success' && <div className="flex flex-col gap-4"><div className="flex items-start gap-3 rounded-xl bg-success/10 p-4 text-sm text-success"><CheckCircle2 className="mt-0.5 size-5 shrink-0" /><span><strong>Demo access ready.</strong> {isDemoTransportEnabled() ? 'This preview session uses synthetic records because the backend is unavailable. No SMS or real payment is sent.' : 'This development-only sign-in uses the persisted demo farmer account. Records and payments are simulated; no SMS was sent.'}</span></div><Button onClick={() => router.push(portalPath)}>Open {role.label}<ArrowRight data-icon="inline-end" /></Button><Button variant="outline" onClick={() => router.push(`${portalPath}?session=expired`)}>Preview session expired state</Button></div>}
 
             {step === 'login' && <><Separator /><div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">{role.register ? <span>New to KsheeraLink? <Link href={`/login/${roleId}/register`} className="font-medium text-primary hover:underline">Create account</Link></span> : <span>Need access help?</span>}</div></>}
 

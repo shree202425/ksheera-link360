@@ -199,7 +199,7 @@ async def admin_request_otp(payload: OTPRequest, db: AsyncSession = Depends(get_
 @router.post('/admin/verify-otp')
 async def admin_verify_otp(payload: OTPVerifyRequest, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     try:
-        allowed_roles = {'SUPER_ADMIN', 'STATE_KMF_ADMIN', 'SOCIETY_ADMIN', 'AI_DOCTOR', 'INSURANCE_OFFICER'}
+        allowed_roles = {'SUPER_ADMIN', 'STATE_KMF_ADMIN', 'DISTRICT_ADMIN', 'SOCIETY_ADMIN', 'AI_DOCTOR', 'VETERINARY_DOCTOR', 'INSURANCE_OFFICER'}
         if payload.role not in allowed_roles: raise ValueError('A valid admin role is required')
         result = await verify_otp(payload.destination, payload.code, 'admin_login', expected_role=payload.role, db=db)
         return _publish_auth_result({'success': True, 'message': 'Admin session issued', 'data': result}, response, request)

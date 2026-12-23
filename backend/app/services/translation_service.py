@@ -57,7 +57,7 @@ def _load_model():
     try:
         from inference.engine import Model  # Official IndicTrans2 inference engine.
     except ImportError as error:
-        raise TranslationUnavailable('Install the official AI4Bharat IndicTrans2 repository and its install.sh dependencies.') from error
+        raise TranslationUnavailable('Install the official IndicTrans2 translation repository and its install.sh dependencies.') from error
     try:
         return Model(checkpoint_dir, model_type=model_type)
     except Exception as error:

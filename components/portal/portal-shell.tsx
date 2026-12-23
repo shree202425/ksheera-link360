@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bell, ChevronDown, ChevronRight, Globe2, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react'
+import { Bell, ChevronRight, Globe2, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Logo } from '@/components/brand/logo'
 import { ThemeToggle } from '@/components/brand/theme-toggle'
@@ -42,6 +42,20 @@ export function PortalShell({ roleId, children }: { roleId: RoleId; children: Re
     }
   }, [roleId])
 
+  useEffect(() => {
+    if (!mobileOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false)
+    }
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.body.style.overflow = previousOverflow
+    }
+  }, [mobileOpen])
+
   const toggleSidebar = () => {
     setCollapsed((current) => {
       const next = !current
@@ -64,8 +78,13 @@ export function PortalShell({ roleId, children }: { roleId: RoleId; children: Re
   const [farmerId, setFarmerId] = useState('KL-FAR-0419')
   const appliedFarmerPreferences = useRef<string | null>(null)
   const { data: farmerWorkspace } = useSWR(isFarmer && farmerAuthenticated ? farmerWorkspaceKey : null, fetchFarmerWorkspace)
+  const { data: adminSessionPayload } = useSWR<{ authenticated: boolean; session?: { name: string; scope: string; roleLabel: string; demo: boolean } }>(!isFarmer ? '/api/auth/session' : null, (url: string) => fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then((response) => response.json()))
+  const adminName = adminSessionPayload?.session?.name ?? role.name
+  const adminScope = adminSessionPayload?.session?.scope ?? role.audience
+  const adminInitials = adminName.split(' ').filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'AD'
 
   useEffect(() => {
+    if (!isFarmer) return
     const storedSession = window.sessionStorage.getItem('ksheeralink-session')
     const cookieSession = document.cookie.split('; ').find((cookie) => cookie.startsWith('ksheeralink-session='))?.split('=').slice(1).join('=')
     const rawSession = storedSession ?? (cookieSession ? decodeURIComponent(cookieSession) : null)
@@ -78,18 +97,6 @@ export function PortalShell({ roleId, children }: { roleId: RoleId; children: Re
     } catch {
       sessionRole = undefined
     }
-    if (sessionRole === 'farmer' && !isFarmer) {
-      clearPortalSession()
-      router.replace(`/login/${roleId}?session=expired`)
-      return
-    }
-    if (!isFarmer) {
-      if (!rawSession) {
-        clearPortalSession()
-        router.replace(`/login/${roleId}?session=expired`)
-      }
-      return
-    }
     if (sessionRole && sessionRole !== 'farmer') {
       clearPortalSession()
       router.replace('/login/farmer?session=expired')
@@ -97,17 +104,10 @@ export function PortalShell({ roleId, children }: { roleId: RoleId; children: Re
     }
     setFarmerAuthError(null)
     if (localDemoSession) {
-      if (isFarmer) {
-        setDemoTransportEnabled(false)
-        setFarmerAuthenticated(true)
-        setFarmerName('Venkatesh')
-        setFarmerId('KL-FAR-0419')
-        return
-      }
-      setDemoTransportEnabled(true)
+      setDemoTransportEnabled(false)
       setFarmerAuthenticated(true)
-      setFarmerName('Ramesh Kumar')
-      setFarmerId('KL-FAR-0426')
+      setFarmerName('Venkatesh')
+      setFarmerId('KL-FAR-0419')
       return
     }
 
@@ -168,11 +168,11 @@ export function PortalShell({ roleId, children }: { roleId: RoleId; children: Re
 
   return (
     <div className="flex min-h-dvh bg-background">
-      {mobileOpen && <button className="fixed inset-0 z-30 bg-foreground/30 lg:hidden" aria-label={t('closeNavigation')} onClick={() => setMobileOpen(false)} />}
-      <aside className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-sidebar text-sidebar-foreground transition-all duration-200 lg:sticky lg:top-0 lg:h-dvh ${compactSidebar ? 'w-[72px]' : 'w-64'} ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} ${isFarmer ? 'print:hidden' : ''}`}>
-        <div className="flex h-16 items-center justify-between px-4">
-          <Logo showText={!compactSidebar} tone="invert" />
-          <Button variant="ghost" size="icon" className="text-sidebar-foreground hover:bg-sidebar-accent lg:hidden" aria-label={t('closeNavigation')} onClick={() => setMobileOpen(false)}><X /></Button>
+      {mobileOpen && <button type="button" className="fixed inset-0 z-30 bg-foreground/30 lg:hidden" aria-label={t('closeNavigation')} onClick={() => setMobileOpen(false)} />}
+      <aside id="portal-sidebar" aria-label="Portal navigation" className={`fixed inset-y-0 left-0 z-40 flex max-w-[85vw] flex-col bg-sidebar text-sidebar-foreground transition-all duration-200 lg:sticky lg:top-0 lg:h-dvh lg:max-w-none lg:shrink-0 ${compactSidebar ? 'w-[72px]' : 'w-64'} ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} ${isFarmer ? 'print:hidden' : ''}`}>
+        <div className={compactSidebar ? 'flex flex-col items-center gap-2 px-2 py-3' : 'flex items-center justify-between gap-2 px-4 py-3'}>
+          <Logo priority className={compactSidebar ? 'h-10 sm:h-10' : 'h-16 lg:h-20'} />
+          <Button variant="ghost" size="icon" className="shrink-0 text-sidebar-foreground hover:bg-sidebar-accent lg:hidden" aria-label={t('closeNavigation')} onClick={() => setMobileOpen(false)}><X /></Button>
         </div>
         <Separator className="bg-sidebar-border" />
         <div className={`flex items-center ${isFarmer && compactSidebar ? 'gap-1 px-1' : 'gap-3 px-4'} py-4`}>
@@ -198,18 +198,18 @@ export function PortalShell({ roleId, children }: { roleId: RoleId; children: Re
         </nav>
         <div className="border-t border-sidebar-border p-3">
           <div className={`flex items-center gap-3 rounded-lg bg-sidebar-accent/70 p-2.5 ${compactSidebar ? 'justify-center' : ''}`}>
-            <Avatar className="size-8"><AvatarFallback className="bg-accent text-accent-foreground text-xs">{(isFarmer ? farmerName : 'Ramesh Kumar').split(' ').map((part) => part[0]).join('').slice(0, 2)}</AvatarFallback></Avatar>
-            {!compactSidebar && <div className="min-w-0"><p className="truncate text-xs font-semibold">{isFarmer ? farmerName : 'Ramesh Kumar'}</p><p className="truncate text-[10px] text-sidebar-foreground/55">{isFarmer ? farmerId : translate(role.audience)}</p></div>}
+            <Avatar className="size-8"><AvatarFallback className="bg-accent text-accent-foreground text-xs">{isFarmer ? farmerName.split(' ').map((part) => part[0]).join('').slice(0, 2) : adminInitials}</AvatarFallback></Avatar>
+            {!compactSidebar && <div className="min-w-0"><p className="truncate text-xs font-semibold">{isFarmer ? farmerName : adminName}</p><p className="truncate text-[10px] text-sidebar-foreground/55">{isFarmer ? farmerId : adminScope}</p></div>}
           </div>
           <SignOutControl collapsed={compactSidebar} className="mt-2" />
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className={`sticky top-0 z-20 flex h-14 min-w-0 items-center justify-between gap-2 border-b border-border bg-background/90 px-3 backdrop-blur sm:h-16 sm:gap-4 sm:px-6 ${isFarmer ? 'print:hidden' : ''}`}>
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3"><Button variant="outline" size="icon" className="lg:hidden shrink-0" aria-label={t('openNavigation')} onClick={() => setMobileOpen(true)}><Menu /></Button>{!isFarmer && <div className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex"><Globe2 className="size-4" /> {t('allDistricts')} <ChevronDown className="size-3.5" /></div>}<div className="relative hidden md:block"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input placeholder={t('search')} className="h-9 w-60 pl-9" /></div></div>
-          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">{isFarmer && <Badge variant="outline" aria-label="Demo mode: Farmer Portal activity is simulated" title="Demo mode: Farmer Portal activity is simulated"><span className="hidden sm:inline">DEMO MODE</span><span className="sm:hidden">DEMO</span></Badge>}{!isFarmer && <Button variant="ghost" size="icon" className="hidden lg:inline-flex" aria-label={collapsed ? t('expandSidebar') : t('collapseSidebar')} title={collapsed ? t('expandSidebar') : t('collapseSidebar')} onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>}<label className="sr-only" htmlFor="portal-language">{t('language')}</label><select id="portal-language" aria-label={t('language')} value={language} onChange={(event) => changeLanguage(event.target.value as LanguageCode)} className="hidden h-8 max-w-28 rounded-md border border-border bg-background px-1.5 text-xs sm:block">{LANGUAGES.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select><ThemeToggle /><Link href={`/portal/${roleId}/notifications`} aria-label={t('notifications')} className="inline-flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-muted"><Bell /><span className="sr-only">{t('notifications')}</span></Link><Separator orientation="vertical" className="mx-1 h-7" /><div className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium"><Avatar className="size-8"><AvatarFallback className="bg-primary text-primary-foreground text-xs">{(isFarmer ? farmerName : 'Ramesh Kumar').split(' ').map((part) => part[0]).join('').slice(0, 2)}</AvatarFallback></Avatar></div></div>
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3"><Button variant="outline" size="icon" className="shrink-0 lg:hidden" aria-label={t('openNavigation')} aria-controls="portal-sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu /></Button>{!isFarmer && <div className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex"><Globe2 className="size-4" /> {adminScope}</div>}<div className="relative hidden md:block"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input placeholder={t('search')} className="h-9 w-60 pl-9" /></div></div>
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">{isFarmer && <Badge variant="outline" aria-label="Demo mode: Farmer Portal activity is simulated" title="Demo mode: Farmer Portal activity is simulated"><span className="hidden sm:inline">DEMO MODE</span><span className="sm:hidden">DEMO</span></Badge>}{!isFarmer && adminSessionPayload?.session?.demo && <Badge variant="outline" aria-label="Demo administrator account" title="Demo administrator account — development and preview only"><span className="hidden sm:inline">DEMO ACCOUNT</span><span className="sm:hidden">DEMO</span></Badge>}{!isFarmer && <Button variant="ghost" size="icon" className="hidden lg:inline-flex" aria-label={collapsed ? t('expandSidebar') : t('collapseSidebar')} title={collapsed ? t('expandSidebar') : t('collapseSidebar')} onClick={toggleSidebar}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>}<label className="sr-only" htmlFor="portal-language">{t('language')}</label><select id="portal-language" aria-label={t('language')} value={language} onChange={(event) => changeLanguage(event.target.value as LanguageCode)} className="hidden h-8 max-w-28 rounded-md border border-border bg-background px-1.5 text-xs sm:block">{LANGUAGES.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select><ThemeToggle /><Link href={`/portal/${roleId}/notifications`} aria-label={t('notifications')} className="inline-flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-muted"><Bell /><span className="sr-only">{t('notifications')}</span></Link><Separator orientation="vertical" className="mx-1 hidden h-7 sm:block" /><div className="flex items-center gap-2 rounded-lg px-1 py-1.5 text-sm font-medium sm:px-2"><Avatar className="size-8"><AvatarFallback className="bg-primary text-primary-foreground text-xs">{isFarmer ? farmerName.split(' ').map((part) => part[0]).join('').slice(0, 2) : adminInitials}</AvatarFallback></Avatar></div></div>
         </header>
-        <main className="min-w-0 flex-1 p-3 sm:p-6 lg:p-8">{isFarmer && !farmerAuthenticated ? farmerAuthError ? <div className="mx-auto flex min-h-64 max-w-2xl flex-col items-start justify-center gap-4 rounded-2xl border bg-card p-6" role="alert"><div><p className="font-semibold">Could not verify your farmer session.</p><p className="mt-1 text-sm text-muted-foreground">{farmerAuthError}</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => { setFarmerAuthError(null); setVerificationAttempt((attempt) => attempt + 1) }}>Retry session check</Button><Button variant="ghost" render={<Link href="/login/farmer" />}>Return to sign in</Button></div></div> : <div className="mx-auto flex min-h-64 max-w-2xl items-center justify-center rounded-2xl border bg-card p-6 text-sm text-muted-foreground" role="status">Verifying your farmer account…</div> : children}</main>
+        <main className="min-w-0 flex-1 p-3 sm:p-6 lg:p-8"><div className="mx-auto w-full max-w-[1600px]">{isFarmer && !farmerAuthenticated ? farmerAuthError ? <div className="mx-auto flex min-h-64 max-w-2xl flex-col items-start justify-center gap-4 rounded-2xl border bg-card p-6" role="alert"><div><p className="font-semibold">Could not verify your farmer session.</p><p className="mt-1 text-sm text-muted-foreground">{farmerAuthError}</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => { setFarmerAuthError(null); setVerificationAttempt((attempt) => attempt + 1) }}>Retry session check</Button><Button variant="ghost" render={<Link href="/login/farmer" />} nativeButton={false}>Return to sign in</Button></div></div> : <div className="mx-auto flex min-h-64 max-w-2xl items-center justify-center rounded-2xl border bg-card p-6 text-sm text-muted-foreground" role="status">Verifying your farmer account…</div> : children}</div></main>
         {!isFarmer && <AssistantWidget role={roleId} />}
       </div>
     </div>

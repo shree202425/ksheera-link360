@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, ConfigDict
 class PaymentStatus(StrEnum):
     PENDING='pending'; PROCESSING='processing'; APPROVED='approved'; TRANSFERRED='transferred'; COMPLETED='completed'; FAILED='failed'; CANCELLED='cancelled'
 class DeductionType(StrEnum):
-    FEED='feed'; VETERINARY='veterinary'; AI='artificial_insemination'; MEDICINE='medicine'; EQUIPMENT='equipment'; PRODUCT='product_purchase'; ADVANCE='cash_advance'; OTHER='other'
+    FEED='feed'; VETERINARY='veterinary'; INSEMINATION='artificial_insemination'; MEDICINE='medicine'; EQUIPMENT='equipment'; PRODUCT='product_purchase'; ADVANCE='cash_advance'; OTHER='other'
 class AdvanceStatus(StrEnum):
     REQUESTED='requested'; APPROVED='approved'; DISBURSED='disbursed'; PARTIALLY_RECOVERED='partially_recovered'; FULLY_RECOVERED='fully_recovered'; REJECTED='rejected'
 class SettlementCycle(StrEnum):

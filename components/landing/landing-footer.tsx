@@ -6,9 +6,9 @@ const columns = [
     title: 'Portals',
     links: [
       { label: 'Farmer Login', href: '/login/farmer' },
-      { label: 'Super Admin', href: '/login/admin' },
-      { label: 'Society Admin', href: '/login/admin' },
-      { label: 'State KMF', href: '/login/admin' },
+      { label: 'Super Admin', href: '/login/super-admin' },
+      { label: 'Society Admin', href: '/login/society-admin' },
+      { label: 'State KMF', href: '/login/state-admin' },
     ],
   },
   {
@@ -28,7 +28,7 @@ export function LandingFooter() {
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid gap-10 lg:grid-cols-[1.4fr_repeat(2,1fr)]">
           <div className="max-w-xs">
-            <Logo />
+            <Logo size="lg" />
             <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
               A Karnataka-first digital infrastructure for the dairy economy —
               connecting farmers, societies, veterinarians, insurers and government.
@@ -54,7 +54,7 @@ export function LandingFooter() {
         </div>
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 text-sm text-muted-foreground sm:flex-row">
           <p>© 2026 KsheeraLink 360. A Digital Dairy Public Infrastructure initiative.</p>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
             <Link href="/privacy" className="hover:text-foreground">Privacy Policy</Link>
             <Link href="/terms" className="hover:text-foreground">Terms of Service</Link>
             <Link href="/accessibility" className="hover:text-foreground">Accessibility</Link>

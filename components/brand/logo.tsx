@@ -1,26 +1,37 @@
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
 
+const LOGO_SOURCE = {
+  src: '/images/ksheeralink-logo.png',
+  width: 1422,
+  height: 1106,
+}
+
+const logoSizes = {
+  sm: 'h-10 sm:h-12',
+  md: 'h-12 sm:h-14',
+  lg: 'h-14 sm:h-16 lg:h-20',
+} as const
+
+export type LogoSize = keyof typeof logoSizes
+
 export function Logo({
   className,
-  showText = true,
+  size = 'md',
+  priority = false,
 }: {
   className?: string
-  showText?: boolean
-  tone?: 'default' | 'invert'
+  size?: LogoSize
+  priority?: boolean
 }) {
   return (
     <Image
-      src="/images/ksheeralink-360-logo.png"
+      src={LOGO_SOURCE.src}
       alt="KsheeraLink 360"
-      width={showText ? 72 : 40}
-      height={showText ? 72 : 40}
-      priority={showText}
-      className={cn(
-        'shrink-0 object-contain',
-        showText ? 'size-[72px]' : 'size-10 object-cover object-top',
-        className,
-      )}
+      width={LOGO_SOURCE.width}
+      height={LOGO_SOURCE.height}
+      priority={priority}
+      className={cn('h-auto w-auto max-w-full shrink-0 select-none object-contain', logoSizes[size], className)}
     />
   )
 }

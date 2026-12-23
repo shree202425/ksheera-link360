@@ -5,6 +5,16 @@ DEMO_FARMER_MOBILE = "+91-00000-00419"
 DEMO_FARMER_EMAIL = "venkatesh.demo@example.com"
 DEMO_REFERENCE_DATE = "2026-11-19"
 
+# Development/preview-only administrator demo accounts. Password sign-in for these
+# identifiers is refused whenever demo authentication is disabled (production).
+DEMO_ADMIN_IDENTIFIERS = (
+    "superadmin@ksheeralink.local",
+    "district.admin@ksheeralink.local",
+    "society.admin@ksheeralink.local",
+    "vet.doctor@ksheeralink.local",
+    "insurance.officer@ksheeralink.local",
+)
+
 
 def demo_milk_rate(fat_percent, snf_percent, collected_on):
     from decimal import Decimal, ROUND_HALF_UP

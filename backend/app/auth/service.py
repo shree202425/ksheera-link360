@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.demo import DEMO_FARMER_EMAIL, DEMO_FARMER_IDENTIFIER, DEMO_FARMER_MOBILE, DEMO_FARMER_NAME, DEMO_FARMER_USER_ID
+from app.core.demo import DEMO_ADMIN_IDENTIFIERS, DEMO_FARMER_EMAIL, DEMO_FARMER_IDENTIFIER, DEMO_FARMER_MOBILE, DEMO_FARMER_NAME, DEMO_FARMER_USER_ID
 from app.core.security import create_access_token, create_refresh_token, hash_password, verify_password
 from app.models.auth import AuthSession, AuthUser
 
@@ -322,6 +322,9 @@ async def password_login(
     db: AsyncSession | None = None,
 ) -> dict:
     user = await _find_account(identifier, db)
+    if user is not None and not demo_auth_enabled() and _identifier_key(user.identifier) in {item.casefold() for item in DEMO_ADMIN_IDENTIFIERS}:
+        audit("failed_login", user.id, reason="demo_account_disabled")
+        raise ValueError("Invalid credentials")
     expected = _role_code(expected_role) if expected_role else None
     if expected and (not user or user.role != expected):
         audit("failed_login", user.id if user else None, reason="role_mismatch", expected_role=expected)

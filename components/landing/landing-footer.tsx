@@ -6,9 +6,9 @@ const columns = [
     title: 'Portals',
     links: [
       { label: 'Farmer Login', href: '/login/farmer' },
-      { label: 'Super Admin', href: '/login/admin' },
-      { label: 'Society Admin', href: '/login/admin' },
-      { label: 'State KMF', href: '/login/admin' },
+      { label: 'Super Admin', href: '/login/super-admin' },
+      { label: 'Society Admin', href: '/login/society-admin' },
+      { label: 'State KMF', href: '/login/state-admin' },
     ],
   },
   {

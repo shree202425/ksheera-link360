@@ -1,7 +1,13 @@
 /** @type {import('next').NextConfig} */
+const demoAuthEnabled = process.env.DEMO_AUTH_ENABLED === 'false'
+  ? false
+  : process.env.DEMO_AUTH_ENABLED === 'true'
+    || process.env.VERCEL_ENV === 'preview'
+    || (process.env.VERCEL_ENV !== 'production' && process.env.NODE_ENV !== 'production')
+
 const nextConfig = {
   env: {
-    NEXT_PUBLIC_DEMO_AUTH_ENABLED: process.env.VERCEL_ENV === 'production' ? 'false' : 'true',
+    NEXT_PUBLIC_DEMO_AUTH_ENABLED: demoAuthEnabled ? 'true' : 'false',
   },
   images: {
     unoptimized: true,

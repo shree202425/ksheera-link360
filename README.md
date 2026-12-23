@@ -31,8 +31,8 @@ KsheeraLink 360 is a Karnataka, India dairy-management application with a public
 ### What is not yet production-complete
 
 - OTP is development-only and no SMS/email provider is configured; the demo code is returned only in development and no message is sent.
-- Admin demo access can still create a client-only session for non-farmer portals; those roles do not receive the Farmer Portal's authenticated workspace verification.
-- Farmer API requests validate backend role/session and scope business reads by farmer ID, but dynamic portal pages for other roles still rely on client-side session markers.
+- Administrator demo accounts are development/preview-only and use server-verified credentials plus a signed HttpOnly session cookie. Live (non-demo) administrator sign-in still depends on the FastAPI password + OTP service.
+- Admin portal dashboards and registers show only database-backed records from the administration API; registers without a connected database source display professional empty states. District/society/veterinary/insurance record-level scoping inside the backend is still incomplete.
 - The database migration and seed are included but were not applied to the connected shared/production database as part of this implementation.
 - Most non-farmer business repositories, audit events, and admin account/permission management remain in-memory or UI-only.
 - District, society, veterinary-area, and insurance-organisation assignments are not yet complete enforceable resource scopes.
@@ -43,9 +43,9 @@ KsheeraLink 360 is a Karnataka, India dairy-management application with a public
 | --- | --- | --- |
 | Public landing page | `/` | Landing header, hero, about, features, statistics, upcoming items, stories, news, contact, footer, and public assistant. |
 | Features | `/features` | Product feature overview. |
-| Admin role selection | `/login/super-admin` | Admin Access layout and the five-role selector. |
-| Super Admin sign-in | `/login/super-admin/login` | Shared password/OTP form. |
-| Other role sign-in | `/login/{type}` | Shared role-configured authentication screen. |
+| Admin role selection and sign-in | `/login/super-admin` | Admin Access layout with the five-role selector, credential form, and demo-only credentials panel. Role selection only chooses the route; credentials and role assignment are verified by `POST /api/auth/admin/login`. |
+| Super Admin sign-in | `/login/super-admin/login` | Shared role-configured credential form; admin roles post to the same server sign-in route. |
+| Other role sign-in | `/login/{type}` | Shared role-configured authentication screen; administrator roles redirect to their own dashboard after verification. |
 | Farmer registration | `/login/farmer/register` | Mobile details, registration OTP, and generated Farmer ID flow. |
 | Role portals | `/portal/{role}` and `/portal/{role}/{module}` | Shared portal shell and role-specific navigation/workspaces. |
 | Legal and accessibility | `/privacy`, `/terms`, `/accessibility` | Draft legal information and accessibility statement. |
@@ -57,13 +57,13 @@ The Admin Access dropdown contains exactly five roles: Super Admin, District Adm
 | Role | Existing interface areas | Review notes |
 | --- | --- | --- |
 | **Farmer** | Dashboard; collections; passbook; payments; receipts; reports; products/cart/coupons; appointments; notifications; help/support; news; schemes; assistant; roadmap feedback; settings. | Loads one authenticated farmer workspace from `/farmers/me/workspace`. Mutations persist through scoped APIs; reports, ledger, QR receipts, stock, coupon use, notifications, and preferences use the shared database records. Financial actions are simulated, external messages are not sent, and scheme/news examples are clearly identified. Demo sign-in uses a persisted farmer account in local development and Vercel Preview; real SMS OTP is unavailable until a provider is configured. |
-| **Super Admin** | System dashboard/analytics, Karnataka state and district master data, taluks, villages, societies, collection centers, users, roles, permissions, notifications, audit logs, reports, backup, restore, and settings. | The permissions screen stages changes in local component state. User/role management and audit/report actions are not connected to persistent admin-management APIs. |
-| **District Admin** | District/state overview, district and society analytics, milk/revenue/farmer/livestock statistics, policy and reports. | Uses the internal State KMF role. No durable district assignment or comprehensive tenant-filtered data access is present in the user model. |
-| **Dairy Society Admin** | Society dashboard/analytics, farmers, staff, milk collection/rates, inventory, reports, notifications, and settings. | The dashboard and tables are currently demo workspaces; production writes and society-bound data access need persistent backend integration. |
-| **Veterinary Doctor** | Animal registration and management, QR scanner, insemination, animal history, follow-ups, reports, and settings. | Internal role ID is `ai-doctor`. Backend veterinary/animal/appointment routes exist, but role-specific assignments and end-to-end UI integration need verification. |
-| **Insurance Officer** | Insurance dashboard and navigation for policies, claims, inspections, renewals, and reports. | Backend insurance routes exist; organisation-level isolation and a complete connected officer workflow are not verified by this review. |
+| **Super Admin** | System dashboard/analytics, Karnataka state and district master data, taluks, villages, societies, collection centers, users, roles, permissions, notifications, audit logs, reports, backup, restore, and settings. | Dashboard counts and register tables read database-backed endpoints only; registers without a connected database source show empty states instead of sample data. The permissions screen stages changes in local component state; user/role management and audit/report actions are not connected to persistent admin-management APIs. |
+| **District Admin** | District/state overview, district and society analytics, milk/revenue/farmer/livestock statistics, policy and reports. | Uses the internal State KMF role. Dashboard counts come from the database analytics endpoint scoped to allowed tables; registers without a database source show empty states. No durable district assignment or tenant-filtered data access is present in the user model yet. |
+| **Dairy Society Admin** | Society dashboard/analytics, farmers, staff, milk collection/rates, inventory, reports, notifications, and settings. | Dashboard and registers are read-only and database-backed where available; unconnected registers and analytics show professional empty states. Society-bound writes and data access still need persistent backend integration. |
+| **Veterinary Doctor** | Animal registration and management, QR scanner, insemination, animal history, follow-ups, reports, and settings. | Internal role ID is `ai-doctor`. Animal/appointment counts and registers use role-scoped database endpoints where permitted; registers outside the role scope return access restricted. Role-specific assignments need verification. |
+| **Insurance Officer** | Insurance dashboard and navigation for policies, claims, inspections, renewals, and reports. | Policies, claims, and animal registers use database-backed reports permitted for `insurance_officer`; application/document workflows show empty states until connected. Organisation-level isolation is not yet verified. |
 
-The Farmer Portal is backed by its new persistent demo workspace and uses server-authoritative values for the listed business actions. `EnterpriseWorkspace` and several other role modules still use sample values or in-memory adapters; a visible control there is not proof of production persistence.
+The Farmer Portal is backed by its persistent demo workspace and uses server-authoritative values for the listed business actions. The five administrator portals use role-scoped, server-authorized reads of database-backed registers; unconnected modules render empty states. In-memory backend demo services are intentionally not used to populate administrator registers.
 
 ## Frontend architecture and shared features
 
@@ -136,6 +136,22 @@ CSV exports are Excel-compatible; PDF output uses the browser print/save-to-PDF 
 - Password lockout, OTP expiry, verification-attempt checks, and development-only OTP response disclosure exist. Audit events remain in process memory.
 - Farmer registration request/verify endpoints persist accounts and generate a Farmer ID after successful verification.
 - The Farmer Portal validates `/auth/me` before loading its workspace; shared sign-out calls the backend logout endpoint when an access token is present, clears the refresh cookie/session marker, and redirects to `/`.
+- Administrator roles use server-side sign-in: `POST /api/auth/admin/login` verifies credentials and that the account is assigned to the selected role, then sets a signed HttpOnly `kl_admin_session` cookie (HMAC-SHA256, 8-hour expiry). Wrong credentials return 401; role mismatches return 403. `POST /api/auth/admin/verify-otp` bridges live backend OTP verification into the same session cookie.
+- `app/portal/[role]/layout.tsx` protects every administrator portal route on the server: unauthenticated requests redirect to the role's login with `?session=expired`, and a signed-in account visiting another role's portal is redirected to its own dashboard. `GET /api/admin/data/[resource]` and `GET /api/admin/overview` return 401 without a session and 403 for registers outside the role's allowlist. `POST /api/auth/logout` clears the session cookie and revokes the backend session when present.
+
+### Administrator demo accounts (development and preview only)
+
+These synthetic accounts are shown on the admin sign-in screens only when demo authentication is enabled (`VERCEL_ENV` is `preview`, or local non-production with `DEMO_AUTH_ENABLED` not set to `false`). Demo sign-in is disabled in production (Vercel `production`), and backend password login refuses the demo identifiers when demo auth is disabled.
+
+| Role | Portal | Demo user ID | Demo password |
+| --- | --- | --- | --- |
+| Super Admin | `/portal/super-admin` | `superadmin@ksheeralink.local` | `Admin@12345` |
+| District Admin | `/portal/state-admin` | `district.admin@ksheeralink.local` | `Admin@12345` |
+| Dairy Society Admin | `/portal/society-admin` | `society.admin@ksheeralink.local` | `Admin@12345` |
+| Veterinary Doctor | `/portal/ai-doctor` | `vet.doctor@ksheeralink.local` | `Doctor@12345` |
+| Insurance Officer | `/portal/insurance-officer` | `insurance.officer@ksheeralink.local` | `Insurance@12345` |
+
+Set `ADMIN_SESSION_SECRET` (or `AUTH_SECRET`) in production to sign administrator sessions; without it, administrator sessions fail closed in production. Local development/preview without a secret uses an ephemeral per-process secret.
 
 ### Gaps found in the current source
 
@@ -143,8 +159,8 @@ CSV exports are Excel-compatible; PDF output uses the browser print/save-to-PDF 
 | --- | --- | --- |
 | Mandatory two-step login for all five admin roles | All five admin role configs now set `twoStep: true`, so the shared login flow uses `/auth/admin/login` and `/auth/admin/verify-otp` for each role. | The role flow is wired, but demo OTP delivery and backend account provisioning remain development-only until a real provider and durable admin-management workflow are configured. |
 | OTP delivery | `DevelopmentOTPProvider.send()` is a no-op; development/test uses a demo code returned by the API, and the Farmer login screen clearly says no SMS/email was sent. OTP requests are rejected outside development/test until a provider is configured. | Do not use demo OTP behavior for production. Resend throttling and a real delivery provider remain production work. |
-| Demo access | Farmer login no longer offers client-only demo access. Non-farmer login screens still expose the existing `Enter demo access` action, which creates a client-only portal marker without backend credential verification. | Keep non-farmer demo access isolated from production APIs; it is not authentication. |
-| Protected portal routes | Farmer `PortalShell` also refreshes/validates the backend session with `/auth/me`, and Farmer APIs require the Farmer role. Other portal shells still use the browser session marker for UI routing. | Farmer business API reads/writes are server-authorized and scoped, but the page shell is not a server-rendered access boundary; the other portals still need backend verification. |
+| Demo access | Farmer login no longer offers client-only demo access. Administrator demo accounts use credential + role verification on the server; the former role-only `Enter demo access` bypass was removed. | Demo accounts are development/preview-only, hidden in production, and refused by the backend password login outside demo environments. |
+| Protected portal routes | Administrator portal routes are guarded in `app/portal/[role]/layout.tsx` by the signed session cookie, with server-side 401/403 checks on `/api/admin/*`. Farmer `PortalShell` still refreshes/validates the backend session with `/auth/me`, and Farmer APIs require the Farmer role. | Role isolation is enforced at the Next.js session/data boundary and backend role dependencies; durable per-district/society record scoping in the database is still pending. |
 | Session persistence and logout | Refresh sessions are stored in `kl_auth_sessions` and sent in an HttpOnly cookie; the access token stays in memory and refreshes through the cookie. The shared sign-out control calls `/api/v1/auth/logout` when the access token is present. | `sessionStorage` remains only a client UI marker; the “remember me” control on non-farmer forms is not wired to a distinct persistence policy. |
 | Scope isolation | Static role permission sets exist, but the current backend `User` model has no district/society/organisation assignment field; `get_current_user` returns `scope` as `None` unless one is added. | Role checks do not yet establish record-level district, society, veterinary-area, or insurance-organisation isolation. |
 | Admin account management | The permission panel stages changes locally. The mounted API router has no user/role-management router. The Super Admin registration page is a local form, and the Admin Access Create account link does not submit to a registration API. | User creation, activation/deactivation, role assignment, and persistent permission updates are not complete. |
@@ -156,7 +172,7 @@ Database-backed auth uses `kl_auth_users` and `kl_auth_sessions`. In-memory fall
 ## Data, persistence, and external integrations
 
 - `DATABASE_URL` configures SQLAlchemy async sessions. Alembic revisions define auth storage and the Farmer Portal `kl_farmer_*` tables; the farmer seed script populates stable synthetic records.
-- Farmer workspace reads and mutations use persistent models. Other business areas continue to include in-memory repositories and sample frontend data; a database connection alone does not make those modules persistent.
+- Farmer workspace reads and mutations use persistent models. Administrator dashboards and registers call database-backed analytics endpoints (`/api/v1/analytics/dashboard`, `/api/v1/analytics/reports/{type}`) through the role-authorized `/api/admin/*` Next.js routes; registers without a database table show empty states. Frontend sample datasets and the unused `EnterpriseWorkspace`/`InsuranceOfficerWorkspace` mock screens were removed. Other business areas still include in-memory repositories.
 - Farmer order stock, coupon use, collections, ledger entries, settings, support tickets, and chat history persist in the demo database. Bank details are synthetic and unverified.
 - Farmer notifications are in-app only. External email/SMS/push providers are not configured, and no external delivery is claimed.
 - The public `/api/assistant` uses the Vercel AI SDK Gateway model `google/gemini-3-flash`; the authenticated farmer assistant route is a separate rule-based demo that reads farmer records. The public endpoint must not receive private account data.
@@ -169,7 +185,7 @@ Before using this application with real user, financial, health, or insurance da
 1. Configure and test a real OTP provider with resend throttles, expiry, replay protection, and monitored delivery; keep the development code disabled in production.
 2. Apply the auth and Farmer Portal migrations, then seed only a non-production database. Validate rollback and migration behavior before any production rollout.
 3. Complete server-side resource scopes for district, society, veterinary assignment, and insurance organisation access; do not treat `sessionStorage` or client permission maps as authorization.
-4. Replace non-farmer client-only demo access, and complete role-bound password-plus-OTP flows for every administrative role.
+4. Keep the development-only administrator demo accounts disabled in production, configure `ADMIN_SESSION_SECRET`, and complete live backend role-bound password-plus-OTP flows for every administrative role.
 5. Persist admin user/role/permission actions through protected APIs and make privileged audit events durable and tamper-resistant.
 6. Review development in-memory auth fallback, production environment validation, cookie/CORS configuration, and secret rotation before deployment.
 7. Configure real payment/banking integrations only with explicit verification, audit trails, idempotency, and reconciliation; current Farmer Portal actions remain simulated.

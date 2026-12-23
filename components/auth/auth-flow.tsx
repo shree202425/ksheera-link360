@@ -205,11 +205,11 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false, 
 
   return (
     <main className="min-h-dvh bg-secondary/40">
-      <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-        <Link href="/"><Logo /></Link>
+      <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-8 sm:py-5">
+        <Link href="/" aria-label="KsheeraLink 360 home" className="shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Logo size="md" priority /></Link>
         <div className="flex items-center gap-3"><Badge variant="outline" className="hidden sm:inline-flex">{demoAccount ? 'Demo environment' : 'Secure access'}</Badge><ThemeToggle /></div>
       </header>
-      <div className="mx-auto grid min-h-[calc(100dvh-5rem)] max-w-7xl items-center gap-12 px-5 py-10 sm:px-8 lg:grid-cols-[1fr_0.86fr]">
+      <div className="mx-auto grid min-h-[calc(100dvh-5rem)] max-w-7xl items-center gap-10 px-4 py-6 sm:gap-12 sm:px-8 sm:py-10 lg:grid-cols-[1fr_0.86fr]">
         <section className="hidden lg:block">
           <Badge className="mb-5">{role.eyebrow}</Badge>
           <h1 className="max-w-xl text-5xl font-bold tracking-tight text-balance">{step === 'success' ? 'You are ready to continue.' : role.label}</h1>
@@ -217,7 +217,7 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false, 
           <div className="mt-8 flex flex-col gap-4">{role.features.map((feature) => <div key={feature} className="flex items-center gap-3 text-sm font-medium"><span className="grid size-7 place-items-center rounded-full bg-primary/10 text-primary"><CheckCircle2 className="size-4" /></span>{feature}</div>)}</div>
         </section>
 
-        <Card className="mx-auto w-full max-w-md shadow-xl shadow-primary/5">
+        <Card className="mx-auto w-full min-w-0 max-w-md overflow-visible shadow-xl shadow-primary/5">
           <CardContent className="pb-0 pt-5">
             <Link href={step === 'login' ? '/' : `/login/${roleId}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
               <ArrowLeft className="size-4" aria-hidden="true" />Back

@@ -62,7 +62,7 @@ export function DemoAccountsDropdown({ accounts, activeRoleId, signingInRole = n
       </button>
 
       {open && (
-        <div id={panelId} className="absolute left-0 right-0 z-30 mt-2 rounded-xl border border-border bg-popover text-popover-foreground shadow-xl shadow-primary/10">
+        <div id={panelId} className="relative z-30 mt-2 rounded-xl border border-border bg-popover text-popover-foreground shadow-lg shadow-primary/5 sm:absolute sm:top-full sm:right-0 sm:left-0 sm:shadow-xl sm:shadow-primary/10">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
             <div className="flex items-center gap-2">
               <ShieldCheck className="size-4 text-primary" aria-hidden="true" />

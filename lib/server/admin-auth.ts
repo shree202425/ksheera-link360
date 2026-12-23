@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { NextResponse, type NextRequest } from 'next/server'
 import {
@@ -100,7 +100,10 @@ function isProductionDeployment() {
   return process.env.VERCEL_ENV === 'production' || (process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview')
 }
 
-const globalForAdminAuth = globalThis as typeof globalThis & { klAdminSessionSecret?: string }
+// Non-production environments (local dev and Vercel previews) use a fixed
+// development-only key so every route handler, worker, and server restart
+// verifies the same session token. Production never falls back to this value.
+const DEVELOPMENT_SESSION_SECRET = 'ksheeralink-development-only-admin-session-secret'
 
 function sessionSecret(): string | null {
   const configured = (process.env.ADMIN_SESSION_SECRET ?? process.env.AUTH_SECRET ?? '').trim()
@@ -109,10 +112,7 @@ function sessionSecret(): string | null {
     console.error('[v0] ADMIN_SESSION_SECRET is not configured; administrator sessions are disabled.')
     return null
   }
-  if (!globalForAdminAuth.klAdminSessionSecret) {
-    globalForAdminAuth.klAdminSessionSecret = randomBytes(48).toString('base64url')
-  }
-  return globalForAdminAuth.klAdminSessionSecret
+  return DEVELOPMENT_SESSION_SECRET
 }
 
 export interface AdminSession {
@@ -169,28 +169,39 @@ export function getAdminSessionFromRequest(request: NextRequest): AdminSession |
   return verifyAdminSessionToken(request.cookies.get(ADMIN_SESSION_COOKIE)?.value)
 }
 
-function cookieBaseOptions(maxAge: number) {
-  const secure = process.env.VERCEL_ENV === 'production' || process.env.VERCEL_ENV === 'preview' || process.env.NODE_ENV === 'production'
+function requestIsHttps(request?: NextRequest) {
+  if (!request) return false
+  const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim()
+  return forwardedProto === 'https' || request.nextUrl.protocol === 'https:'
+}
+
+function cookieBaseOptions(maxAge: number, request?: NextRequest) {
+  const https = requestIsHttps(request)
+  const secure = https || process.env.VERCEL_ENV === 'production' || process.env.VERCEL_ENV === 'preview' || process.env.NODE_ENV === 'production'
+  // v0 previews render inside an iframe, where browsers only keep cookies that
+  // are SameSite=None; Secure. Production keeps Lax to limit cross-site sends.
+  const sameSite = https && !isProductionDeployment() ? ('none' as const) : ('lax' as const)
   return {
     httpOnly: true,
-    sameSite: 'lax' as const,
+    sameSite,
     secure,
     path: '/',
     maxAge,
   }
 }
 
-export function attachAdminSessionCookie(response: NextResponse, token: string) {
-  response.cookies.set(ADMIN_SESSION_COOKIE, token, cookieBaseOptions(ADMIN_SESSION_TTL_SECONDS))
+export function attachAdminSessionCookie(response: NextResponse, token: string, request?: NextRequest) {
+  response.cookies.set(ADMIN_SESSION_COOKIE, token, cookieBaseOptions(ADMIN_SESSION_TTL_SECONDS, request))
 }
 
-export function attachAdminApiTokenCookie(response: NextResponse, accessToken: string) {
-  response.cookies.set(ADMIN_API_TOKEN_COOKIE, accessToken, cookieBaseOptions(ADMIN_SESSION_TTL_SECONDS))
+export function attachAdminApiTokenCookie(response: NextResponse, accessToken: string, request?: NextRequest) {
+  response.cookies.set(ADMIN_API_TOKEN_COOKIE, accessToken, cookieBaseOptions(ADMIN_SESSION_TTL_SECONDS, request))
 }
 
-export function clearAdminAuthCookies(response: NextResponse) {
-  response.cookies.set(ADMIN_SESSION_COOKIE, '', { ...cookieBaseOptions(0), maxAge: 0 })
-  response.cookies.set(ADMIN_API_TOKEN_COOKIE, '', { ...cookieBaseOptions(0), maxAge: 0 })
+export function clearAdminAuthCookies(response: NextResponse, request?: NextRequest) {
+  const options = { ...cookieBaseOptions(0, request), maxAge: 0 }
+  response.cookies.set(ADMIN_SESSION_COOKIE, '', options)
+  response.cookies.set(ADMIN_API_TOKEN_COOKIE, '', options)
 }
 
 type DigestInput = string

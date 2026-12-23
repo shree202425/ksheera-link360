@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
         redirect: ADMIN_ROLE_META[role].portalPath,
         role,
       })
-      attachAdminSessionCookie(response, issued.token)
+      attachAdminSessionCookie(response, issued.token, request)
       return response
     }
     if (outcome.kind === 'role-mismatch') {

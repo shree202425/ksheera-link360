@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { AdminRoleId, DemoCredentialView } from '@/lib/admin-roles'
+import { DemoAccountsDropdown } from '@/components/auth/demo-accounts-dropdown'
 
 type AdminRoleOption = { id: AdminRoleId; name: string; description: string; icon: typeof ShieldCheck }
 
@@ -38,6 +39,7 @@ export function AdminEntry({ demoAccounts = [], sessionExpired = false }: { demo
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [signingInRole, setSigningInRole] = useState<AdminRoleId | null>(null)
   const selectedRole = adminRoles.find((role) => role.id === selectedId) ?? adminRoles[0]
   const SelectedIcon = selectedRole.icon
   const demoForSelected = demoAccounts.find((account) => account.roleId === selectedId)
@@ -58,6 +60,30 @@ export function AdminEntry({ demoAccounts = [], sessionExpired = false }: { demo
     setPassword(account.password)
   }
 
+  async function submitAdminLogin(targetRoleId: AdminRoleId, nextIdentifier: string, nextPassword: string) {
+    const response = await fetch('/api/auth/admin/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: targetRoleId, identifier: nextIdentifier.trim(), password: nextPassword }),
+    })
+    const payload = await response.json().catch(() => null) as { ok?: boolean; redirect?: string; requiresOtp?: boolean; message?: string } | null
+    if (!response.ok) {
+      setError(payload?.message ?? 'Unable to sign in. Try again.')
+      return
+    }
+    if (payload?.requiresOtp) {
+      router.push(`/login/${targetRoleId}`)
+      return
+    }
+    if (payload?.redirect) {
+      router.replace(payload.redirect)
+      router.refresh()
+      return
+    }
+    setError('Sign-in completed without a redirect target. Try again.')
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
@@ -67,31 +93,24 @@ export function AdminEntry({ demoAccounts = [], sessionExpired = false }: { demo
     }
     setLoading(true)
     try {
-      const response = await fetch('/api/auth/admin/login', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: selectedId, identifier: identifier.trim(), password }),
-      })
-      const payload = await response.json().catch(() => null) as { ok?: boolean; redirect?: string; requiresOtp?: boolean; message?: string } | null
-      if (!response.ok) {
-        setError(payload?.message ?? 'Unable to sign in. Try again.')
-        return
-      }
-      if (payload?.requiresOtp) {
-        router.push(`/login/${selectedId}`)
-        return
-      }
-      if (payload?.redirect) {
-        router.replace(payload.redirect)
-        router.refresh()
-        return
-      }
-      setError('Sign-in completed without a redirect target. Try again.')
+      await submitAdminLogin(selectedId, identifier, password)
     } catch {
       setError('Unable to reach the sign-in service. Try again.')
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function handleDemoSignIn(account: DemoCredentialView) {
+    selectRole(account.roleId)
+    setError('')
+    setSigningInRole(account.roleId)
+    try {
+      await submitAdminLogin(account.roleId, account.identifier, account.password)
+    } catch {
+      setError('Unable to reach the sign-in service. Try again.')
+    } finally {
+      setSigningInRole(null)
     }
   }
 
@@ -138,6 +157,8 @@ export function AdminEntry({ demoAccounts = [], sessionExpired = false }: { demo
             <div className="min-w-0"><p className="font-semibold">{selectedRole.name}</p><p className="mt-0.5 text-sm text-muted-foreground">{selectedRole.description}</p></div>
           </div>
 
+          <DemoAccountsDropdown accounts={demoAccounts} activeRoleId={selectedId} signingInRole={signingInRole} onUse={applyDemoAccount} onSignIn={(account) => void handleDemoSignIn(account)} />
+
           {sessionExpired && !error && <div role="status" className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm text-warning-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0" /><span><strong>Session expired.</strong> Sign in again to continue securely.</span></div>}
           {error && <div role="alert" className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"><XCircle className="mt-0.5 size-4 shrink-0" /><span>{error}</span></div>}
 
@@ -172,20 +193,6 @@ export function AdminEntry({ demoAccounts = [], sessionExpired = false }: { demo
             </dl>
             <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => applyDemoAccount(demoForSelected)}>Use {demoForSelected.roleLabel} demo account</Button>
           </div>}
-
-          {demoEnabled && <section aria-labelledby="all-demo-accounts" className="flex flex-col gap-2 rounded-2xl border border-border/70 bg-secondary/35 p-4">
-            <h2 id="all-demo-accounts" className="text-sm font-semibold">All demo administrator accounts</h2>
-            <p className="text-xs text-muted-foreground">Development and preview only. Select a row to fill the sign-in form for that role.</p>
-            <ul className="mt-1 flex flex-col divide-y divide-border/60">
-              {demoAccounts.map((account) => <li key={account.roleId} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{account.roleLabel}</p>
-                  <p className="break-all font-mono text-[11px] text-muted-foreground">{account.identifier} · {account.password}</p>
-                </div>
-                <Button type="button" variant={account.roleId === selectedId ? 'default' : 'outline'} size="sm" onClick={() => applyDemoAccount(account)}>Use</Button>
-              </li>)}
-            </ul>
-          </section>}
 
           <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" /><span>Protected access</span><span className="h-px flex-1 bg-border" /></div>
           <p className="text-center text-sm text-muted-foreground">New to KsheeraLink? <Link href="/login/super-admin/register" className="font-medium text-primary hover:underline">Create account</Link></p>

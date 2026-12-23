@@ -83,8 +83,8 @@ export async function POST(request: NextRequest) {
     if (!issued) return failure(503, 'SESSION_UNAVAILABLE', 'Administrator sessions are not configured in this environment.')
 
     const response = NextResponse.json({ ok: true, redirect: ADMIN_ROLE_META[assignedRole].portalPath, role: assignedRole })
-    attachAdminSessionCookie(response, issued.token)
-    attachAdminApiTokenCookie(response, accessToken)
+    attachAdminSessionCookie(response, issued.token, request)
+    attachAdminApiTokenCookie(response, accessToken, request)
     return response
   } catch {
     return failure(503, 'AUTH_SERVICE_UNAVAILABLE', 'Live administrator verification requires the connected authentication service, which is currently unavailable.')

@@ -14,9 +14,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { ADMIN_ROLE_OPTIONS, getAuthRole, type LoginMethod } from '@/lib/auth-config'
-import type { DemoCredentialView } from '@/lib/admin-roles'
+import type { AdminRoleId, DemoCredentialView } from '@/lib/admin-roles'
 import { apiClient, ApiError, clearAccessToken, isDemoTransportEnabled, setAccessToken, setDemoTransportEnabled } from '@/services/api/client'
 import { setPortalSession } from '@/components/auth/sign-out-control'
+import { DemoAccountsDropdown } from '@/components/auth/demo-accounts-dropdown'
 import { useLanguage } from '@/components/providers/language-provider'
 
 const APPLICATION_STATE = 'Karnataka'
@@ -52,6 +53,7 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false, 
   const [taluk, setTaluk] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [signingInRole, setSigningInRole] = useState<AdminRoleId | null>(null)
   const [demoMode, setDemoMode] = useState(false)
   const expired = sessionExpired
   const portalPath = `/portal/${roleId}`
@@ -71,6 +73,31 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false, 
     setError('')
   }
 
+  async function submitAdminLogin(targetRoleId: AdminRoleId, nextIdentifier: string, nextPassword: string) {
+    const response = await fetch('/api/auth/admin/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: targetRoleId, identifier: nextIdentifier.trim(), password: nextPassword }),
+    })
+    const payload = await response.json().catch(() => null) as { ok?: boolean; redirect?: string; requiresOtp?: boolean; message?: string } | null
+    if (!response.ok) {
+      setError(payload?.message ?? 'Unable to sign in. Try again.')
+      return
+    }
+    if (payload?.requiresOtp) {
+      if (targetRoleId === roleId) setStep(role.stateSelection ? 'selection' : 'otp')
+      else router.push(`/login/${targetRoleId}`)
+      return
+    }
+    if (payload?.redirect) {
+      router.replace(payload.redirect)
+      router.refresh()
+      return
+    }
+    setError('Sign-in completed without a redirect target. Try again.')
+  }
+
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
@@ -79,27 +106,7 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false, 
     setLoading(true)
     try {
       if (!isFarmer) {
-        const response = await fetch('/api/auth/admin/login', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role: roleId, identifier: identifier.trim(), password }),
-        })
-        const payload = await response.json().catch(() => null) as { ok?: boolean; redirect?: string; requiresOtp?: boolean; message?: string } | null
-        if (!response.ok) {
-          setError(payload?.message ?? 'Unable to sign in. Try again.')
-          return
-        }
-        if (payload?.requiresOtp) {
-          setStep(role.stateSelection ? 'selection' : 'otp')
-          return
-        }
-        if (payload?.redirect) {
-          router.replace(payload.redirect)
-          router.refresh()
-          return
-        }
-        setError('Sign-in completed without a redirect target. Try again.')
+        await submitAdminLogin(roleId as AdminRoleId, identifier, password)
         return
       }
       const result = await apiClient.post<{ data?: { demo_code?: string } }>('/auth/farmer/request-otp', { destination: identifier, purpose: 'farmer_login' })
@@ -108,6 +115,26 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false, 
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : 'Unable to sign in. Try again.')
     } finally { setLoading(false) }
+  }
+
+  async function handleDemoSignIn(account: DemoCredentialView) {
+    setError('')
+    setSigningInRole(account.roleId)
+    try {
+      await submitAdminLogin(account.roleId, account.identifier, account.password)
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : 'Unable to sign in. Try again.')
+    } finally { setSigningInRole(null) }
+  }
+
+  function handleDemoUse(account: DemoCredentialView) {
+    if (account.roleId !== roleId) {
+      router.push(`/login/${account.roleId}`)
+      return
+    }
+    setIdentifier(account.identifier)
+    setPassword(account.password)
+    setError('')
   }
 
   async function handleDemoLogin() {
@@ -225,6 +252,7 @@ export function AuthFlow({ type, initialStep = 'login', sessionExpired = false, 
               </select>
               <p className="text-xs text-muted-foreground">Your selected role is verified on the server when you sign in.</p>
             </div>}
+            {!isFarmer && step === 'login' && demoAccounts.length > 0 && <DemoAccountsDropdown accounts={demoAccounts} activeRoleId={roleId as AdminRoleId} signingInRole={signingInRole} onUse={handleDemoUse} onSignIn={(account) => void handleDemoSignIn(account)} />}
             {expired && step === 'login' && <div role="status" className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm text-warning-foreground"><RefreshCw className="mt-0.5 size-4 shrink-0" /><span><strong>Session expired.</strong> Sign in again to continue securely.</span></div>}
             {demoMode && <div role="status" className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/10 p-4 text-sm text-primary"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /><span><strong>Demo access enabled.</strong> {isDemoTransportEnabled() ? 'This temporary preview session uses synthetic records.' : 'This development-only sign-in uses the persisted demo farmer account. Records and payments are simulated; no SMS was sent.'}</span></div>}
             {error && <div role="alert" className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"><XCircle className="mt-0.5 size-4 shrink-0" />{error}</div>}

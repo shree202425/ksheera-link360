@@ -43,7 +43,7 @@ export const AUTH_ROLE_CONFIG: Record<RoleId, AuthRoleConfig> = {
     forgotPassword: true,
     twoStep: true,
     register: true,
-    features: ['Role-based access and audit trails', 'Live state and society intelligence', 'Secure two-step authentication'],
+    features: ['Role-based access and audit trails', 'Live state and society insights', 'Secure two-step authentication'],
   },
   'society-admin': {
     roleId: 'society-admin',
@@ -62,7 +62,7 @@ export const AUTH_ROLE_CONFIG: Record<RoleId, AuthRoleConfig> = {
   'state-admin': {
     roleId: 'state-admin',
     label: 'District Admin',
-    eyebrow: 'District intelligence',
+    eyebrow: 'District oversight',
     description: 'Review assigned-district performance with secure location-aware access.',
     identifierLabel: 'User ID',
     identifierPlaceholder: 'district.admin@ksheeralink.local',
@@ -89,7 +89,7 @@ export const AUTH_ROLE_CONFIG: Record<RoleId, AuthRoleConfig> = {
   'ai-doctor': {
     roleId: 'ai-doctor',
     label: 'Veterinary Doctor Portal',
-    eyebrow: 'Veterinary intelligence',
+    eyebrow: 'Veterinary care',
     description: 'Support animal health with clinical records and assisted care workflows.',
     identifierLabel: 'User ID',
     identifierPlaceholder: 'doctor@ksheeralink.gov.in',

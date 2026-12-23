@@ -8,7 +8,6 @@ import {
   BadgeCheck,
   Bell,
   BookOpen,
-  Bot,
   Building2,
   CalendarClock,
   CheckCircle2,
@@ -20,6 +19,7 @@ import {
   HeartPulse,
   Landmark,
   LineChart,
+  MessageCircle,
   PackageSearch,
   QrCode,
   ScanLine,
@@ -122,10 +122,10 @@ const categories = [
     intro: 'Connect animal records with the services that support healthy herds.',
     features: [
       {
-        title: 'AI Doctor & Livestock',
+        title: 'Veterinary Doctor & Livestock',
         category: 'Livestock care & insurance',
-        overview: 'Animal registry, AI insemination tracking and predictive health alerts.',
-        details: 'Livestock tools keep animal profiles and care events organized. The assistant and alerts are informational aids and do not replace a qualified veterinarian’s diagnosis.',
+        overview: 'Animal registry, artificial insemination tracking and care reminders.',
+        details: 'Livestock tools keep animal profiles and care events organized. Care reminders and alerts are informational aids and do not replace a qualified veterinarian’s diagnosis.',
         capabilities: ['Animal profiles and history', 'Reproduction and care tracking', 'Health reminders and guidance'],
         icon: HeartPulse,
       },
@@ -202,20 +202,20 @@ const categories = [
     ],
   },
   {
-    title: 'Intelligence & administration',
+    title: 'Analytics & administration',
     intro: 'Give service teams and administrators tools for informed oversight.',
     features: [
       {
-        title: 'AI Advisory Chatbot',
-        category: 'Intelligence & administration',
-        overview: 'A multilingual assistant answering farmer queries around the clock.',
-        details: 'The assistant helps users navigate common questions and platform information. AI-generated guidance is informational and should be checked with the appropriate professional for critical decisions.',
+        title: 'Farmer Help Chatbot',
+        category: 'Analytics & administration',
+        overview: 'A multilingual chat assistant answering common farmer queries around the clock.',
+        details: 'The assistant matches questions against a fixed, rule-based set of topics and answers from saved farmer records where the user is signed in. Responses are informational and should be checked with the appropriate professional for critical decisions.',
         capabilities: ['Conversational question support', 'Voice and text interaction', 'Accessible help in the portal'],
-        icon: Bot,
+        icon: MessageCircle,
       },
       {
         title: 'District Analytics',
-        category: 'Intelligence & administration',
+        category: 'Analytics & administration',
         overview: 'Heat maps, revenue trends and society benchmarking for administrators.',
         details: 'Analytics dashboards summarize district, society, collection and service records to help authorized administrators monitor patterns and identify where follow-up may be needed.',
         capabilities: ['District and society comparisons', 'Collection and quality trends', 'Role-based analytics views'],
@@ -223,7 +223,7 @@ const categories = [
       },
       {
         title: 'Society & Farmer Directory',
-        category: 'Intelligence & administration',
+        category: 'Analytics & administration',
         overview: 'Find the farmer, society and service records needed for daily operations.',
         details: 'Directory modules bring structured farmer and society records together for authorized staff, supporting better coordination across the dairy network.',
         capabilities: ['Farmer and society lookup', 'Organized service records', 'Administrative access controls'],
@@ -231,7 +231,7 @@ const categories = [
       },
       {
         title: 'Roles & Permissions',
-        category: 'Intelligence & administration',
+        category: 'Analytics & administration',
         overview: 'Match portal access to each stakeholder’s responsibilities.',
         details: 'Role-based access separates farmer, society, service and administrator experiences so each user can focus on the tools and records relevant to their role.',
         capabilities: ['Role-specific portal views', 'Permission-aware access', 'Clear stakeholder separation'],
@@ -286,10 +286,10 @@ const categories = [
         icon: Database,
       },
       {
-        title: 'Predictive yield AI',
+        title: 'Milk yield forecasting',
         category: 'On the roadmap',
-        overview: 'Forecast per-animal milk yield and early disease detection.',
-        details: 'A planned analytics capability for future animal-level production insights. It is not a current prediction service or veterinary diagnosis.',
+        overview: 'Planned per-animal milk yield forecasting and early health indicators.',
+        details: 'A planned analytics capability for future animal-level production insights. It is not a current forecasting service or veterinary diagnosis.',
         capabilities: ['Planned yield forecasting', 'Potential early indicators', 'Future enhancement'],
         icon: Dog,
       },
@@ -362,7 +362,7 @@ export default function FeaturesPage() {
       </div>
 
       <Dialog open={selectedFeature !== null} onOpenChange={(open) => !open && setSelectedFeature(null)}>
-        <DialogContent className="max-h-[min(88dvh,760px)] max-w-2xl overflow-y-auto p-0 sm:max-w-2xl">
+        <DialogContent className="max-h-[min(88dvh,760px)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto p-0 sm:max-w-2xl">
           {selectedFeature && (
             <div className="p-6 sm:p-8">
               <DialogHeader className="gap-4 pr-8">

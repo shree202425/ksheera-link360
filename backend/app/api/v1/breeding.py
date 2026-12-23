@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.dependencies.auth import get_current_active_user, require_roles
 from app.schemas.animal import *
 from app.services.animal_service import animal_service
-router=APIRouter(tags=['Breeding','Artificial Insemination','Pregnancy','Calving','Lactation','Follow-ups','Animal Timeline','Animal Analytics','AI Doctor'])
+router=APIRouter(tags=['Breeding','Artificial Insemination','Pregnancy','Calving','Lactation','Follow-ups','Animal Timeline','Animal Analytics','Veterinary Doctor'])
 def visible(user,animal_id):
     if not animal_service.get(user,animal_id): raise HTTPException(404,'Animal not found')
 def add(collection,user,animal_id,payload,kind):

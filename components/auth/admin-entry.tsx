@@ -18,7 +18,7 @@ type AdminRoleOption = { id: AdminRoleId; name: string; description: string; ico
 
 const adminRoles: AdminRoleOption[] = [
   { id: 'super-admin', name: 'Super Admin', description: 'Full platform governance and oversight', icon: ShieldCheck },
-  { id: 'state-admin', name: 'District Admin', description: 'District-level operations and intelligence', icon: MapPin },
+  { id: 'state-admin', name: 'District Admin', description: 'District-level operations and insights', icon: MapPin },
   { id: 'society-admin', name: 'Dairy Society Admin', description: 'Society operations, farmers, and collection', icon: Building2 },
   { id: 'ai-doctor', name: 'Veterinary Doctor', description: 'Animal health and clinical workflows', icon: Stethoscope },
   { id: 'insurance-officer', name: 'Insurance Officer', description: 'Policies, claims, and livestock protection', icon: FileCheck2 },
@@ -26,7 +26,7 @@ const adminRoles: AdminRoleOption[] = [
 
 const governancePoints = [
   { title: 'Role-based access and audit trails', icon: ClipboardCheck },
-  { title: 'Live state and society intelligence', icon: BarChart3 },
+  { title: 'Live state and society insights', icon: BarChart3 },
   { title: 'Secure session-based authentication', icon: LockKeyhole },
 ]
 
@@ -114,15 +114,15 @@ export function AdminEntry({ demoAccounts = [], sessionExpired = false }: { demo
   }
 
   return <main className="min-h-dvh bg-secondary/40">
-    <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-      <Link href="/" aria-label="KsheeraLink 360 home"><Logo /></Link>
+    <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-8 sm:py-5">
+      <Link href="/" aria-label="KsheeraLink 360 home" className="shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Logo size="md" priority /></Link>
       <div className="flex items-center gap-3">
         <Badge variant="outline" className="hidden sm:inline-flex">{demoEnabled ? 'Demo environment' : 'Administrator access'}</Badge>
         <ThemeToggle />
       </div>
     </header>
 
-    <div className="mx-auto grid min-h-[calc(100dvh-5rem)] max-w-7xl items-center gap-12 px-5 py-10 sm:px-8 lg:grid-cols-[1.08fr_0.92fr] lg:gap-20">
+    <div className="mx-auto grid min-h-[calc(100dvh-5rem)] max-w-7xl items-center gap-10 px-4 py-6 sm:gap-12 sm:px-8 sm:py-10 lg:grid-cols-[1.08fr_0.92fr] lg:gap-20">
       <section className="hidden lg:block">
         <Badge className="mb-6 gap-2"><ShieldCheck className="size-3.5" />Trusted governance</Badge>
         <h1 className="max-w-2xl text-5xl font-bold leading-[1.08] tracking-tight text-balance xl:text-6xl">KsheeraLink 360 Admin Access</h1>
@@ -132,7 +132,7 @@ export function AdminEntry({ demoAccounts = [], sessionExpired = false }: { demo
         </div>
       </section>
 
-      <Card className="mx-auto w-full max-w-lg rounded-3xl border-border/70 shadow-xl shadow-primary/5">
+      <Card className="mx-auto w-full min-w-0 max-w-lg overflow-visible rounded-3xl border-border/70 shadow-xl shadow-primary/5">
         <CardContent className="pb-0 pt-6"><Link href="/" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"><ArrowLeft className="size-4" />Back</Link></CardContent>
         <CardHeader className="gap-3 pt-6">
           <div className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary"><LockKeyhole /></div>

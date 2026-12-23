@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Droplets, BookOpen, Wallet, QrCode, ShoppingCart, Ticket,
-  CalendarClock, FileBarChart, Newspaper, Bot, LifeBuoy, Landmark, Rocket,
+  CalendarClock, FileBarChart, Newspaper, MessageCircle, LifeBuoy, Landmark, Rocket,
   Settings, Database, Map, MapPin, Building2, Warehouse, Users, ShieldCheck,
   KeySquare, Bell, ScrollText, LineChart, HardDriveDownload, HardDriveUpload,
   Milk, PackageSearch, Tag, TrendingUp, Building, IndianRupee, Flame, Gavel,
@@ -47,7 +47,7 @@ export const ROLE_CONFIG: Record<RoleId, RoleConfig> = {
         items: [
           { label: 'Notifications', slug: 'notifications', icon: Bell, kind: 'form' },
           { label: 'News & Announcements', slug: 'news', icon: Newspaper, kind: 'form' },
-          { label: 'Farmer Assistance Chatbot', slug: 'chatbot', icon: Bot, kind: 'chatbot' },
+          { label: 'Farmer Help Chatbot', slug: 'chatbot', icon: MessageCircle, kind: 'chatbot' },
           { label: 'Help Center', slug: 'support', icon: LifeBuoy, kind: 'help' },
         ],
       },

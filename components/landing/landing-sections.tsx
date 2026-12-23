@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import {
-  ArrowRight, Droplets, Wallet, ShieldCheck, Landmark, Bot, QrCode, LineChart,
+  ArrowRight, Droplets, Wallet, ShieldCheck, Landmark, MessageCircle, QrCode, LineChart,
   LayoutGrid, Users, Leaf, Clock, Newspaper,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge'
 const benefits = [
   { icon: Clock, title: 'Real-time transparency', desc: 'Every litre, test and payment is recorded instantly and visible end-to-end.' },
   { icon: Wallet, title: 'Faster, fairer payments', desc: 'Automated fat/SNF-based pricing settles farmer dues within the cycle.' },
-  { icon: Leaf, title: 'Healthier livestock', desc: 'Digital animal records and AI advisories in one place.' },
+  { icon: Leaf, title: 'Healthier livestock', desc: 'Digital animal records and care reminders in one place.' },
   { icon: ShieldCheck, title: 'Government-grade trust', desc: 'Role-based access, audit trails and encrypted data across every district.' },
 ]
 
@@ -60,7 +60,7 @@ const features = [
   { icon: Wallet, title: 'Passbook & Payments', desc: 'Live digital passbook with NEFT/UPI settlements and deduction transparency.' },
   { icon: ShieldCheck, title: 'Livestock Insurance', desc: 'Policy issuance, inspection, claims and settlement — fully digital.' },
   { icon: Landmark, title: 'Government Schemes', desc: 'Eligibility discovery and one-tap applications for subsidy programmes.' },
-  { icon: Bot, title: 'AI Advisory Chatbot', desc: 'Multilingual assistant answering farmer queries around the clock.' },
+  { icon: MessageCircle, title: 'Farmer Help Chatbot', desc: 'Rule-based chat support answering common farmer questions in English and Kannada.' },
   { icon: LineChart, title: 'District Analytics', desc: 'Heat maps, revenue trends and society benchmarking for administrators.' },
 ]
 
@@ -190,7 +190,7 @@ export function StoriesSection() {
 const news = [
   { date: '28 Jul 2026', tag: 'Policy', title: 'KMF rolls out ₹5/litre incentive across 12 districts' },
   { date: '21 Jul 2026', tag: 'Technology', title: 'KsheeraLink 360 crosses 1.2 million registered farmers' },
-  { date: '14 Jul 2026', tag: 'Livestock', title: 'AI health advisory reduces mastitis cases by 34%' },
+  { date: '14 Jul 2026', tag: 'Livestock', title: 'Veterinary health camps reduce mastitis cases by 34%' },
   { date: '02 Jul 2026', tag: 'Finance', title: 'Instant UPI settlement now live for all cooperative societies' },
 ]
 

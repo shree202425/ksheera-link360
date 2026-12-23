@@ -14,10 +14,10 @@ KsheeraLink 360 is a Karnataka, India dairy-management application with a public
 
 - Responsive public landing page, features page, Admin Access page, and six role-specific portal shells.
 - Farmer Portal database models and Alembic migration, plus an idempotent synthetic-data seed script modeled on the attached collection-register fields without copying its member identity.
-- Farmer dashboard, milk collection, passbook, payments, authenticated QR receipts, reports, product/cart/coupon checkout, appointments, notifications, support, news, schemes, assistant, roadmap feedback, and settings connected to shared backend records.
+- Farmer dashboard, milk collection, passbook, payments, authenticated QR receipts, reports, product/cart/coupon checkout, appointments, notifications, support, news, schemes, help chatbot, roadmap feedback, and settings connected to shared backend records.
 - Server-calculated milk totals, ledger balances, coupon discounts, order totals, stock updates, and simulated settlement changes; cross-feature actions refresh the workspace data.
 - Farmer profile and preferences persist; generated product photography, CSV exports, browser print/save-to-PDF, and demo OTP disclosure are included.
-- Remaining role portals, public content, AI/speech endpoints, and shared auth foundations are retained; project-wide production hardening remains incomplete.
+- Remaining role portals, public content, chat and speech endpoints, and shared auth foundations are retained; project-wide production hardening remains incomplete.
 
 ### Geographic scope
 
@@ -41,7 +41,7 @@ KsheeraLink 360 is a Karnataka, India dairy-management application with a public
 
 | Surface | Route | Current implementation |
 | --- | --- | --- |
-| Public landing page | `/` | Landing header, hero, about, features, statistics, upcoming items, stories, news, contact, footer, and public assistant. |
+| Public landing page | `/` | Landing header, hero, about, features, statistics, upcoming items, stories, news, contact, footer, and public help chatbot. |
 | Features | `/features` | Product feature overview. |
 | Admin role selection and sign-in | `/login/super-admin` | Admin Access layout with the five-role selector, credential form, and demo accounts dropdown that auto-fills the selected role's credentials. Role selection only chooses the route; credentials and role assignment are verified by `POST /api/auth/admin/login`. |
 | Super Admin sign-in | `/login/super-admin/login` | Shared role-configured credential form; admin roles post to the same server sign-in route. |
@@ -50,17 +50,17 @@ KsheeraLink 360 is a Karnataka, India dairy-management application with a public
 | Role portals | `/portal/{role}` and `/portal/{role}/{module}` | Shared portal shell and role-specific navigation/workspaces. |
 | Legal and accessibility | `/privacy`, `/terms`, `/accessibility` | Draft legal information and accessibility statement. |
 
-The Admin Access dropdown contains exactly five roles: Super Admin, District Admin, Dairy Society Admin, Veterinary Doctor, and Insurance Officer. Selecting a role only chooses a sign-in route; role selection alone should not be treated as authorization. Internally, District Admin maps to `state-admin` / `STATE_KMF_ADMIN`, and Veterinary Doctor maps to `ai-doctor` / `AI_DOCTOR`; some portal copy still uses the internal State KMF Admin and AI Doctor names.
+The Admin Access dropdown contains exactly five roles: Super Admin, District Admin, Dairy Society Admin, Veterinary Doctor, and Insurance Officer. Selecting a role only chooses a sign-in route; role selection alone should not be treated as authorization. Internally, District Admin maps to `state-admin` / `STATE_KMF_ADMIN`, and Veterinary Doctor maps to `ai-doctor` / `AI_DOCTOR`; these internal role codes are kept stable for existing accounts and database records, while every user-facing screen labels the roles District Admin and Veterinary Doctor.
 
 ## Role portal review
 
 | Role | Existing interface areas | Review notes |
 | --- | --- | --- |
-| **Farmer** | Dashboard; collections; passbook; payments; receipts; reports; products/cart/coupons; appointments; notifications; help/support; news; schemes; assistant; roadmap feedback; settings. | Loads one authenticated farmer workspace from `/farmers/me/workspace`. Mutations persist through scoped APIs; reports, ledger, QR receipts, stock, coupon use, notifications, and preferences use the shared database records. Financial actions are simulated, external messages are not sent, and scheme/news examples are clearly identified. Demo sign-in uses a persisted farmer account in local development and Vercel Preview; real SMS OTP is unavailable until a provider is configured. |
+| **Farmer** | Dashboard; collections; passbook; payments; receipts; reports; products/cart/coupons; appointments; notifications; help/support; news; schemes; help chatbot; roadmap feedback; settings. | Loads one authenticated farmer workspace from `/farmers/me/workspace`. Mutations persist through scoped APIs; reports, ledger, QR receipts, stock, coupon use, notifications, and preferences use the shared database records. Financial actions are simulated, external messages are not sent, and scheme/news examples are clearly identified. Demo sign-in uses a persisted farmer account in local development and Vercel Preview; real SMS OTP is unavailable until a provider is configured. |
 | **Super Admin** | System dashboard/analytics, Karnataka state and district master data, taluks, villages, societies, collection centers, users, roles, permissions, notifications, audit logs, reports, backup, restore, and settings. | Dashboard counts and register tables read database-backed endpoints only; registers without a connected database source show empty states instead of sample data. The permissions screen stages changes in local component state; user/role management and audit/report actions are not connected to persistent admin-management APIs. |
 | **District Admin** | District/state overview, district and society analytics, milk/revenue/farmer/livestock statistics, policy and reports. | Uses the internal State KMF role. Dashboard counts come from the database analytics endpoint scoped to allowed tables; registers without a database source show empty states. No durable district assignment or tenant-filtered data access is present in the user model yet. |
 | **Dairy Society Admin** | Society dashboard/analytics, farmers, staff, milk collection/rates, inventory, reports, notifications, and settings. | Dashboard and registers are read-only and database-backed where available; unconnected registers and analytics show professional empty states. Society-bound writes and data access still need persistent backend integration. |
-| **Veterinary Doctor** | Animal registration and management, QR scanner, insemination, animal history, follow-ups, reports, and settings. | Internal role ID is `ai-doctor`. Animal/appointment counts and registers use role-scoped database endpoints where permitted; registers outside the role scope return access restricted. Role-specific assignments need verification. |
+| **Veterinary Doctor** | Animal registration and management, QR scanner, insemination, animal history, follow-ups, reports, and settings. | Internal role code is `ai-doctor`, kept stable for existing accounts and database records. Animal/appointment counts and registers use role-scoped database endpoints where permitted; registers outside the role scope return access restricted. Role-specific assignments need verification. |
 | **Insurance Officer** | Insurance dashboard and navigation for policies, claims, inspections, renewals, and reports. | Policies, claims, and animal registers use database-backed reports permitted for `insurance_officer`; application/document workflows show empty states until connected. Organisation-level isolation is not yet verified. |
 
 The Farmer Portal is backed by its persistent demo workspace and uses server-authoritative values for the listed business actions. The five administrator portals use role-scoped, server-authorized reads of database-backed registers; unconnected modules render empty states. In-memory backend demo services are intentionally not used to populate administrator registers.
@@ -121,7 +121,7 @@ The backend uses FastAPI, Pydantic, SQLAlchemy async sessions, PostgreSQL-compat
 | Store and coupons | Database catalogue, cart, server-side price/tax/discount preview, idempotent checkout, stock updates, coupon redemption, order history, and permitted cancellation. | Products, taxes, inventory, and checkout are synthetic; no payment is taken. |
 | Appointments and notifications | Saved requests are farmer-scoped; request/cancel/reschedule actions check date/time/animal/slot rules. Related in-app notifications honor saved category preferences. | A request is not a doctor confirmation or diagnosis; no external delivery is configured. |
 | Profile and settings | Profile, UI/language/theme/accessibility preferences, in-app notification preferences, livestock reminders, and masked synthetic bank change requests persist. | Bank details remain unverified; only last four digits are collected. Mobile changes, password management, active-session history, and verification are unavailable. |
-| Support, news, schemes, assistant, roadmap | Support tickets and feedback persist. News and scheme examples are read from the database and labeled with source/verification state. The assistant is rule-based and queries current demo records. | Scheme examples are not official guidance; the assistant is not a live model or veterinary service; roadmap items remain planned. |
+| Support, news, schemes, help chatbot, roadmap | Support tickets and feedback persist. News and scheme examples are read from the database and labeled with source/verification state. The help chatbot is rule-based and queries current demo records. | Scheme examples are not official guidance; the chatbot is not a veterinary service; roadmap items remain planned. |
 
 CSV exports are Excel-compatible; PDF output uses the browser print/save-to-PDF flow. No `.xlsx` generator or server-side PDF service is configured.
 
@@ -131,7 +131,7 @@ CSV exports are Excel-compatible; PDF output uses the browser print/save-to-PDF 
 
 - Password hashing and verification use `pwdlib`; auth users and refresh sessions use SQLAlchemy tables when the database is available.
 - Backend JWT access/refresh-token creation, expiry, active-account checks, refresh handling, and session JTI revocation are implemented.
-- Backend role and permission mappings are defined for Super Admin, State KMF Admin, Society Admin, Dairy Staff, Veterinary/AI Doctor, Insurance Officer, and Farmer.
+- Backend role and permission mappings are defined for Super Admin, State KMF Admin, Society Admin, Dairy Staff, Veterinary Doctor, Insurance Officer, and Farmer.
 - `/api/v1/auth/admin/login` and `/api/v1/auth/admin/verify-otp` validate the selected role; farmer OTP requests and verification validate the Farmer role.
 - Password lockout, OTP expiry, verification-attempt checks, and development-only OTP response disclosure exist. Audit events remain in process memory.
 - Farmer registration request/verify endpoints persist accounts and generate a Farmer ID after successful verification.
@@ -175,7 +175,7 @@ Database-backed auth uses `kl_auth_users` and `kl_auth_sessions`. In-memory fall
 - Farmer workspace reads and mutations use persistent models. Administrator dashboards and registers call database-backed analytics endpoints (`/api/v1/analytics/dashboard`, `/api/v1/analytics/reports/{type}`) through the role-authorized `/api/admin/*` Next.js routes; registers without a database table show empty states. Frontend sample datasets and the unused `EnterpriseWorkspace`/`InsuranceOfficerWorkspace` mock screens were removed. Other business areas still include in-memory repositories.
 - Farmer order stock, coupon use, collections, ledger entries, settings, support tickets, and chat history persist in the demo database. Bank details are synthetic and unverified.
 - Farmer notifications are in-app only. External email/SMS/push providers are not configured, and no external delivery is claimed.
-- The public `/api/assistant` uses the Vercel AI SDK Gateway model `google/gemini-3-flash`; the authenticated farmer assistant route is a separate rule-based demo that reads farmer records. The public endpoint must not receive private account data.
+- The public `/api/assistant` help chatbot endpoint is rule-based server code: it matches the latest question against a fixed set of bilingual topics and returns guidance from built-in application knowledge. When called with `role: 'farmer'`, it calculates answers from that signed-in farmer's saved records. It does not call an external model provider, and the public endpoint must not receive private account data.
 - `/api/speech` uses `SARVAM_API_KEY` for text-to-speech and returns a configuration error when the key is absent. Live voice-provider behavior has not been verified in this review.
 
 ## Security and production readiness

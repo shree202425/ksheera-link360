@@ -21,13 +21,16 @@ const jetbrains = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'KsheeraLink 360 — AI-Powered Smart Dairy Management Ecosystem',
+  title: 'KsheeraLink 360 — Digital Dairy Management Platform',
   description:
-    'KsheeraLink 360 is a Karnataka-first digital platform unifying dairy farmers, cooperatives, veterinary care, insurance and government administration into one AI-powered ecosystem.',
+    'KsheeraLink 360 is a Karnataka-first digital platform unifying dairy farmers, cooperatives, veterinary care, insurance and government administration into one connected ecosystem.',
   generator: 'v0.app',
   icons: {
-    icon: '/images/ksheeralink-360-logo.png',
-    apple: '/images/ksheeralink-360-logo.png',
+    icon: [
+      { url: '/images/ksheeralink-icon-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/images/ksheeralink-icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: [{ url: '/images/ksheeralink-apple-icon.png', sizes: '180x180', type: 'image/png' }],
   },
 }
 

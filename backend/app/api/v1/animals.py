@@ -4,7 +4,7 @@ from app.dependencies.auth import get_current_active_user, require_roles
 from app.schemas.animal import *
 from app.services.animal_service import animal_service
 
-router=APIRouter(tags=['Animals','Animal Health','Vaccinations','Treatments','Diseases','Breeding','Artificial Insemination','Pregnancy','Calving','Lactation','Follow-ups','Animal Timeline','Animal Analytics','AI Doctor'])
+router=APIRouter(tags=['Animals','Animal Health','Vaccinations','Treatments','Diseases','Breeding','Artificial Insemination','Pregnancy','Calving','Lactation','Follow-ups','Animal Timeline','Animal Analytics','Veterinary Doctor'])
 def allowed(user): return user['role'] in {'farmer','doctor','society_admin','state_admin','super_admin'}
 def require_animal(user=Depends(get_current_active_user)):
     if not allowed(user): raise HTTPException(403,'Animal access required')
